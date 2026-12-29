@@ -62,6 +62,9 @@ agent.md
 agent.id
 .agent/
 
+# Internal project planning
+docs/tasks.md
+
 # Test and profiling output
 /test-results/
 /profiling/
