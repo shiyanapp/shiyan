@@ -1,19 +1,56 @@
-# 拾言（Shiyan）
+<h1 align="center">
+  <strong style="font-size: 2em;">拾言</strong>
+</h1>
 
-面向 Windows 的隐私可控、本地优先语音输入工具。
+<h1 align="center">Scripta</h1>
 
-- [技术设计 v3.1](docs/design.md)
-- [实施任务与实时状态](docs/tasks.md)
-- [M0 技术验证报告](docs/m0-validation.md)
-- [M1 MVP 手工验收清单](tests/manual/m1-acceptance.md)
-- [故障与代码映射清单](docs/issues.md)
+<p align="center">
+  <em>Words worth keeping.</em>
+</p>
+
+<p align="center">
+  An open-source, local-first voice input tool for Windows.
+</p>
+
+---
+
+## 关于拾言
+
+拾言（Scripta）是一个由个人兴趣驱动的开源项目。
+
+没有商业化目标，也没有什么利益驱动。只是想借着 AI 浪潮，尝试把一些有趣的想法变成真正能用的东西。
+
+所以，拾言就这样开始了。从一个简单的语音输入想法出发，慢慢探索本地语音识别、Windows 桌面交互，以及更多可能性。
+
+**Build something interesting. Learn something new. Have fun along the way.**
+
+这就是拾言目前最简单的初衷。
+
+---
+
+## 项目简介
+
+拾言是一款面向 Windows 的隐私可控、本地优先语音输入工具。
+
+它希望让语音输入像键盘输入一样自然：通过全局快捷键随时开始口述，将语音转换为文字，并在安全校验后注入当前目标窗口。
+
+项目关注三个方向：
+
+- **Local-first**：优先使用本地语音识别，尽可能减少对云端服务的依赖。
+- **Privacy-conscious**：重视用户数据、录音和识别内容的隐私保护。
+- **Extensible**：采用模块化设计，为后续接入不同语音识别引擎、文本处理能力和使用场景留出空间。
+
+目前重点支持中文语音输入，并为中英文混合输入及后续扩展持续探索。
 
 ## 当前状态：M1 MVP（纯本地语音转文字）
 
-M1 已实现**生产级统一入口**，默认启动为完整应用，不再是仅限 Notepad 的测试版。
+<badge color="success">M1 已完成</badge>
 
-**M1 能力：**
-- 全局热键（右 Ctrl）呼出录音，松手即识别
+M1 已实现统一应用入口，默认启动为完整桌面应用，不再是仅限 Notepad 的测试版本。
+
+**M1 已实现的能力：**
+
+- 全局热键（右 Ctrl）呼出录音，松手即开始识别
 - 非激活 HUD + 系统托盘，不抢占输入焦点
 - 本地 SenseVoice STT，纯 CPU 运行
 - 确定性文本清理（去除幻觉前缀、折叠重复标点）
@@ -21,15 +58,18 @@ M1 已实现**生产级统一入口**，默认启动为完整应用，不再是�
 - SQLite 历史记录与启动恢复
 - 终端自动识别与单行保护
 
-**M1 不做的事（移到后续版本）：**
-- LLM/Ollama 润色（M2）
-- 连续录音队列（M2）
-- 混合热键（M2）
-- 隐私控制/敏感应用检测（M2）
-- 自动回车（M3）
-- 选区指令模式（M3）
-- Profile 路由与词库（M3）
-- 屏幕 OCR（M4）
+**M1 暂不包含的能力：**
+
+| 功能                    | 计划版本 |
+| ----------------------- | -------- |
+| LLM / Ollama 文本润色   | M2       |
+| 连续录音队列            | M2       |
+| 混合热键                | M2       |
+| 隐私控制 / 敏感应用检测 | M2       |
+| 自动回车                | M3       |
+| 选区指令模式            | M3       |
+| Profile 路由与词库      | M3       |
+| 屏幕 OCR                | M4       |
 
 ---
 
@@ -54,25 +94,35 @@ python -m pip install -e ".[dev,ui,windows,stt]"
 python scripts/download_models.py --model all
 ```
 
-模型固定来源、版本和 SHA256，不入 Git。
+模型使用固定来源、版本和 SHA256 校验，不纳入 Git 仓库。
 
 ### 3. 启动应用
 
-**生产入口（默认）：**
+**默认应用入口：**
 
 ```powershell
 python -m shiyan
 ```
 
-首次启动会创建用户数据目录 `%LOCALAPPDATA%\Shiyan`（可通过 `SHIYAN_DATA_DIR` 覆盖），包含配置、历史数据库、录音和日志。
+首次启动会创建用户数据目录：
 
-**用法：**
-1. 打开任意目标窗口（记事本、VS Code、Chrome、微信等）。
-2. 按住 **右 Ctrl** 说话，松手即开始识别。
-3. 识别结果自动注入目标窗口；若目标不安全则进入历史等待用户处理。
-4. 右键系统托盘图标可查看历史、复制最近结果或退出。
+```text
+%LOCALAPPDATA%\Shiyan
+```
 
-**测试入口（保留，用于独立验证）：**
+可以通过 `SHIYAN_DATA_DIR` 环境变量覆盖该目录。用户数据包括配置、历史数据库、录音和日志。
+
+**基本用法：**
+
+1. 打开目标窗口，例如记事本、VS Code、Chrome 或微信。
+2. 按住 **右 Ctrl** 开始说话。
+3. 松开按键，应用自动完成语音识别。
+4. 通过目标校验后，识别结果会注入目标窗口；若目标不满足安全条件，则保存到历史记录，等待用户处理。
+5. 右键系统托盘图标，可以查看历史、复制最近结果或退出应用。
+
+目标窗口的输入兼容性取决于具体应用和控件。应用会优先采用经过校验的注入路径；无法安全注入时，不会强行覆盖目标内容。
+
+**独立测试入口（保留用于开发和验证）：**
 
 ```powershell
 python -m shiyan --notepad-demo   # 仅限记事本的 M0 测试版
@@ -80,7 +130,9 @@ python -m shiyan --recorder-demo  # 仅录音，不接 STT
 python -m shiyan --injector-demo  # 仅注入固定字符串
 ```
 
-### 4. 隔离测试目录
+### 4. 使用隔离测试目录
+
+开发和测试时，可以将用户数据隔离到项目目录：
 
 ```powershell
 $env:SHIYAN_DATA_DIR = "$PWD\runtime\dev-data"
@@ -91,6 +143,8 @@ Remove-Item Env:\SHIYAN_DATA_DIR
 ---
 
 ## 开发质量检查
+
+运行以下命令进行代码质量检查：
 
 ```powershell
 python -m ruff check src tests
@@ -104,91 +158,3 @@ pytest markers：
 
 - `integration`：真实操作系统组件集成测试
 - `win32`：只能在 Windows 上运行的测试
-- `audio`：需要真实音频设备
-- `manual`：不自动执行的手工检查，步骤记录在 `tests/manual/`
-
----
-
-## 安全与隐私规则
-
-- **API Key** 不得写入 `pyproject.toml`、JSON、源码、日志或 Git。凭据通过 Windows Credential Manager 管理（`keyring`），不可用时回退内存存储。
-- **日志脱敏**：默认日志不记录完整识别文本、选区内容、OCR 结果或剪贴板片段；仅记录长度、状态、延迟和进程名。
-- **终端安全**：在终端中自动合并多行为单行，绝不自动回车。
-- **失败回退**：目标校验失败、焦点变化或注入异常时，结果进入 `WAITING_FOR_USER` 状态，可从历史复制。
-
----
-
-## 已知限制
-
-| 限制 | 说明 | 计划版本 |
-|------|------|----------|
-| 无润色 | M1 仅做语音转文字，不做 LLM/Ollama 语义增强 | M2 |
-| 单任务 | 每次仅处理一个录音，无连续队列 | M2 |
-| 简单热键 | 仅支持右 Ctrl，不支持混合热键 | M2 |
-| 无隐私控制面板 | 敏感应用检测、密码框识别待完善 | M2 |
-| 无自动回车 | 所有场景默认禁用 | M3 |
-| 无选区指令 | 不支持"选中这段文字并替换" | M3 |
-| 无 Profile 路由 | 所有场景使用同一配置 | M3 |
-| 无词库替换 | 仅基础确定性清理规则 | M3 |
-| 无屏幕 OCR | 不使用屏幕内容辅助识别 | M4 |
-| 通用合成输入限制 | Qt/Tk 等框架不接受 `SendInput` 字符；已回退剪贴板路径 | 已知平台限制 |
-
----
-
-## 项目结构
-
-```text
-src/shiyan/
-├── app.py                  # CLI 入口与路由
-├── core/                   # 编排层（Qt 无关）
-│   ├── coordinator.py      # 录音状态机
-│   ├── models.py           # DictationJob、TargetSnapshot 等
-│   └── events.py           # 核心事件
-├── audio/                  # 音频采集与 WAV 持久化
-│   ├── source.py           # AudioSource 抽象
-│   ├── session.py          # AudioRecordingSession
-│   ├── artifact.py         # AudioArtifact 校验
-│   └── vad.py              # Silero VAD 门控
-├── stt/                    # STT 引擎与 IPC
-│   ├── base.py             # 异步接口协议
-│   ├── worker.py           # SenseVoice 子进程 worker
-│   └── sensevoice.py       # 本地推理封装
-├── pipeline/               # 文本处理管线
-│   └── cleaner.py          # Stage 1/3 确定性清理（M1）
-├── platform_win/           # Windows 平台能力
-│   ├── hotkey.py           # 低层键盘钩子
-│   ├── clipboard.py        # 串行剪贴板管理
-│   ├── injector.py         # EM_REPLACESEL 注入
-│   ├── production_injector.py  # 生产注入器（路径选择+安全）
-│   ├── terminal.py         # 终端检测与安全
-│   ├── focus.py            # 焦点校验
-│   └── dpi.py              # DPI 感知
-├── storage/                # 持久化
-│   ├── config.py           # 配置加载/校验/原子写入
-│   ├── history.py          # SQLite + WAL + 迁移
-│   ├── recovery.py         # 启动恢复扫描
-│   ├── secrets.py          # 凭据存储（keyring）
-│   ├── paths.py            # 用户数据目录
-│   └── logging_setup.py    # 滚动日志与脱敏
-├── ui/                     # Qt UI
-│   ├── main_app.py         # ShiyanApp 生产入口
-│   ├── hud.py              # 非激活悬浮窗
-│   ├── notepad_demo.py     # M0 Notepad 测试版
-│   ├── recorder_demo.py    # 仅录音测试
-│   └── injector_demo.py    # 仅注入测试
-└── context/                # 上下文采集
-    ├── window.py           # 窗口焦点/进程/校验
-    └── notepad.py          # Notepad 专用目标
-```
-
----
-
-## 版本与里程碑
-
-| 里程碑 | 状态 | 关键交付 |
-|--------|------|----------|
-| M0 技术验证 | ✅ 完成 | 录音、VAD、STT、注入、HUD、端到端链路 |
-| M1 MVP | ✅ 完成 | 统一入口、历史记录、文本清理、终端识别、手工验收通过 |
-| M2 核心体验 | 计划中 | 连续队列、混合热键、LLM/Ollama、隐私控制、波形 HUD |
-| M3 场景与词库 | 计划中 | Profile 路由、词库替换、选区指令、自动回车 |
-| M4 完善与发布 | 计划中 | OCR、设置界面、faster-whisper、安装包 |
