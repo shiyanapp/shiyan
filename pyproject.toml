@@ -54,8 +54,8 @@ gpu = [
 ]
 
 [project.urls]
-Repository = "https://github.com/yourusername/shiyan"
-Issues = "https://github.com/yourusername/shiyan/issues"
+Repository = "https://github.com/shiyanapp/shiyan"
+Issues = "https://github.com/shiyanapp/shiyan/issues"
 
 [project.scripts]
 shiyan = "shiyan.__main__:main"
