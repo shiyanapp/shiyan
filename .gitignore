@@ -55,6 +55,11 @@ Desktop.ini
 *.secret
 *.key
 
+# Agent-specific development files
+agent.md
+agent.id
+.agent/
+
 # Test and profiling output
 /test-results/
 /profiling/
