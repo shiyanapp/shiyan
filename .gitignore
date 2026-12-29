@@ -29,6 +29,8 @@ installer-output/
 # Editors and operating systems
 .vscode/
 .idea/
+*.swp
+*~
 .DS_Store
 Thumbs.db
 Desktop.ini
@@ -63,3 +65,10 @@ agent.id
 # Test and profiling output
 /test-results/
 /profiling/
+
+# Temporary and backup files
+*.tmp
+*.bak
+*.orig
+pip-wheel-metadata/
+__pypackages__/
