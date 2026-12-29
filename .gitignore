@@ -1,0 +1,60 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.pyre/
+.pytype/
+
+# Virtual environments
+.venv/
+venv/
+.env/
+.env.*
+!.env.example
+
+# Packaging and build output
+build/
+dist/
+*.egg-info/
+.eggs/
+installer-output/
+.nuitka-cache/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Downloaded models and generated runtime data
+/models/
+/data/
+/recordings/
+/runtime/
+*.wav
+*.pcm
+*.flac
+*.ogg
+*.sqlite
+*.sqlite-*
+*.db
+*.log
+
+# Local configuration and secrets; examples remain tracked
+/config.json
+/profiles.json
+/config.local.json
+/profiles.local.json
+*.secret
+*.key
+
+# Test and profiling output
+/test-results/
+/profiling/
