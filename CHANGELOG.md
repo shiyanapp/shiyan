@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/
 - Profile 路由与词库（M3）
 - 屏幕 OCR（M4）
 
-## [0.1.0] - 2025-01-??
+## [0.1.0] - 2026-12-30
 
 ### Added — M1 MVP
 
@@ -37,9 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/
 ### Changed
 
 - 项目从仅限 Notepad 的 M0 测试版升级为通用 MVP。
-- 源码包从 `luozi` 重命名为 `shiyan`。
 
-## [0.0.2] - 2024-12-28
+## [0.0.2] - 2026-12-28
 
 ### Added — M0 完成
 
@@ -51,7 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/
 - SenseVoice 独立 worker 子进程，带崩溃探测和重启机制。
 - VAD（Silero）接入录音流程。
 
-## [0.0.1] - 2024-12-27
+## [0.0.1] - 2026-12-27
 
 ### Added — 初始版
 
@@ -61,9 +60,3 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/
 - Windows 全局热键原型（`scripts/hotkey_spike.py`）。
 - Notepad demo：`python -m shiyan --notepad-demo` 可完成端到端语音输入。
 
----
-
-[Unreleased]: https://github.com/shiyanapp/shiyan/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/shiyanapp/shiyan/compare/v0.0.2...v0.1.0
-[0.0.2]: https://github.com/shiyanapp/shiyan/compare/v0.0.1...v0.0.2
-[0.0.1]: https://github.com/shiyanapp/shiyan/releases/tag/v0.0.1
