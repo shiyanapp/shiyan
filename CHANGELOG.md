@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/
 - Profile 路由与词库（M3）
 - 屏幕 OCR（M4）
 
-## [0.1.0] - 2026-12-30
+## [0.1.0-alpha] - 2026-12-30
 
 ### Added — M1 MVP
 
