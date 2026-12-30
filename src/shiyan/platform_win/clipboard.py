@@ -119,7 +119,12 @@ class ClipboardManager:
         return self.write_items(items)
 
     def write_items(self, items: Sequence[ClipboardItem]) -> ClipboardLease:
-        """Write owned global-memory items only after a complete restorable snapshot."""
+        """Write owned global-memory items only after a restorable snapshot.
+
+        Unsupported formats (e.g. bitmaps or app-registered custom formats) are
+        skipped: they cannot be safely copied, and preserving the writable ones
+        is better than failing the entire operation.
+        """
         self._require_windows()
         format_ids = [item.format_id for item in items]
         if len(format_ids) != len(set(format_ids)):
@@ -128,10 +133,6 @@ class ClipboardManager:
         self._open()
         try:
             snapshot = self._snapshot_open()
-            if snapshot.unsupported_formats:
-                raise ClipboardProtectionError(
-                    f"unsupported clipboard formats: {snapshot.unsupported_formats}"
-                )
             try:
                 self._empty()
                 for item in items:
@@ -152,12 +153,11 @@ class ClipboardManager:
         return ClipboardLease(snapshot=snapshot, written_sequence=self.sequence_number())
 
     def restore_if_current(self, snapshot: ClipboardSnapshot, expected_sequence: int) -> bool:
-        """Restore only if the clipboard still has the sequence written by this operation."""
+        """Restore only if the clipboard still has the sequence written by this operation.
+
+        Unsupported formats are skipped because they could not be backed up safely.
+        """
         self._require_windows()
-        if snapshot.unsupported_formats:
-            raise ClipboardProtectionError(
-                f"unsupported clipboard formats: {snapshot.unsupported_formats}"
-            )
         if self.sequence_number() != expected_sequence:
             return False
 
