@@ -34,6 +34,7 @@ from shiyan.storage.paths import AppPaths
 from shiyan.stt.base import CancellationToken
 from shiyan.stt.worker import SenseVoiceWorker
 from shiyan.ui.hud import NonActivatingHud
+from shiyan.ui.hud_controller import HUDController
 
 _VK_ESCAPE = 0x1B
 _VK_RCONTROL = 0xA3
@@ -94,8 +95,10 @@ class ShiyanApp(QObject):
 
         # UI
         self.hud = NonActivatingHud()
-        self.hud.set_status("拾言 · 按住右 Ctrl 开始录音")
         self.hud.show_without_activating()
+        self._hud_controller = HUDController(
+            hud=self.hud, queue=self._queue, shortcut_hint="右 Ctrl"
+        )
 
         self._tray = QSystemTrayIcon(self)
         self._tray.setIcon(QApplication.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon))
@@ -134,6 +137,10 @@ class ShiyanApp(QObject):
         self._duration_timer.timeout.connect(self._update_duration)
         self._duration_timer.start(100)
 
+        self._hud_refresh_timer = QTimer(self)
+        self._hud_refresh_timer.timeout.connect(self._hud_controller.refresh)
+        self._hud_refresh_timer.start(200)
+
         print("拾言已启动")
         print("操作：按住右 Ctrl 录音，松开结束；Esc 取消")
         print(f"历史数据库：{self._paths.history_file}")
@@ -171,31 +178,18 @@ class ShiyanApp(QObject):
 
     def _update_duration(self) -> None:
         if self._active_recording is not None:
-            elapsed = self._active_recording.frame_count / 16_000
-            rms = self._active_recording.max_rms
+            elapsed_ms = int(self._active_recording.frame_count / 16_000 * 1000)
             history = self._active_recording.rms_history
-            self.hud.set_waveform(history)
-            self.hud.set_status(f"拾言 · 录音中 {elapsed:.1f}s  RMS={rms:.4f}")
-            stats = self._queue.stats()
-            if stats.total > 1:
-                self.hud.set_badge(f"队列 {stats.total}")
-            else:
-                self.hud.set_badge("")
+            self._hud_controller.on_recording_tick(elapsed_ms, history)
 
     def _handle_transition(self, transition: RecordingTransition) -> None:
+        self._hud_controller.on_recording_transition(transition)
         if transition.command is RecordingCommand.START:
             self._start_recording(transition.session_id)
-        elif transition.command is RecordingCommand.ENTER_TOGGLE:
-            self.hud.set_status("拾言 · 免提录音中，短按右 Ctrl 结束")
         elif transition.command is RecordingCommand.STOP:
             self._stop_recording()
         elif transition.command is RecordingCommand.CANCEL:
             self._cancel_recording()
-        elif transition.command is RecordingCommand.QUEUE_FULL:
-            stats = self._queue.stats()
-            self.hud.set_status(
-                f"拾言 · 队列已满 ({stats.total}/{DictationJobQueue.MAX_UNFINISHED})"
-            )
 
     # ---- Recording ----
 
@@ -216,8 +210,6 @@ class ShiyanApp(QObject):
             self._active_recording = AudioRecordingSession(session_model, source, path)
             self._active_recording.start()
             self._active_target = target
-            self.hud.set_recording(True)
-            self.hud.set_status(f"拾言 · 目标：{target.process_name or '未知'} ｜松开右 Ctrl 结束")
             _logger.info("Recording started session=%s target=%s", session_id, target.process_name)
         except Exception as exc:
             self._machine.on_escape()
@@ -232,10 +224,6 @@ class ShiyanApp(QObject):
         sequence = self._sequence
         self._active_recording = None
         self._active_target = None
-        self.hud.set_recording(False)
-        self.hud.set_waveform([])
-        self.hud.set_badge("")
-        self.hud.set_status("拾言 · 本地识别中")
 
         def _run() -> None:
             try:
@@ -260,10 +248,6 @@ class ShiyanApp(QObject):
             )
         except Exception as exc:
             _logger.warning("Cancel recording failed: %s", exc)
-        self.hud.set_recording(False)
-        self.hud.set_waveform([])
-        self.hud.set_badge("")
-        self.hud.set_status("拾言 · 已取消")
 
     # ---- Queue integration ----
 
@@ -296,18 +280,12 @@ class ShiyanApp(QObject):
             self.status_message.emit(f"提交失败：{exc}")
 
     def _on_queue_event(self, job: DictationJob, event: str) -> None:
-        """Update HUD / tray when queue state changes."""
-        if event == "submitted":
-            stats = self._queue.stats()
-            if stats.total > 1:
-                self.hud.set_status(
-                    f"拾言 · 队列中 {stats.pending} 待处理 / {stats.processing} 识别中"
-                )
-        elif event == "updated":
+        """Update tray when queue state changes. HUD updates are handled by HUDController."""
+        if event == "updated":
             if job.state == JobState.SUCCEEDED:
-                self.status_message.emit(f"已注入 #{job.sequence}")
+                self._hud_controller.on_success()
             elif job.state == JobState.WAITING_FOR_USER:
-                self.status_message.emit(f"#{job.sequence} 等待用户处理")
+                self._hud_controller.on_error(f"#{job.sequence} 等待用户处理")
             self._refresh_tray_menu()
 
     # ---- Processing loop (runs on a dedicated thread) ----

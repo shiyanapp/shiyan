@@ -24,6 +24,9 @@ class Config:
     stt_engine: str = "sensevoice"
     stt_num_threads: int | None = None  # None = auto
 
+    # Queue
+    queue_max_unfinished: int = 3
+
     # History
     history_enabled: bool = True
     history_retention_days: int = 0  # 0 = permanent

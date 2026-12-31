@@ -1,4 +1,4 @@
-"""Real-time audio waveform display for the HUD."""
+"""Static sound bar display for the HUD (simplified per design mockup)."""
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPainter, QPen
@@ -6,16 +6,20 @@ from PySide6.QtWidgets import QWidget
 
 
 class WaveformWidget(QWidget):
-    """Draw a vertical-bar waveform from RMS amplitude history."""
+    """Draw a static vertical-bar sound indicator.
+
+    Per the design mockup, this is a fixed-height decorative bar,
+    not a real-time amplitude visualizer.
+    """
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._data: list[float] = []
-        self.setMinimumSize(200, 36)
-        self.setMaximumHeight(44)
+        self.setMinimumSize(200, 20)
+        self.setMaximumHeight(24)
 
     def set_data(self, data: list[float]) -> None:
-        """Update waveform data and trigger repaint."""
+        """Update bar heights and trigger repaint."""
         self._data = data
         self.update()
 
@@ -25,31 +29,24 @@ class WaveformWidget(QWidget):
         rect = self.rect()
         w, h = rect.width(), rect.height()
 
-        # Background (transparent; HUD container supplies the dark fill)
-        painter.fillRect(rect, QColor(0, 0, 0, 0))
-
         if not self._data:
             painter.end()
             return
 
-        # Waveform bars
-        pen = QPen(QColor(100, 200, 255, 220))
+        # Static sound bars (white on colored background)
+        pen = QPen(QColor(255, 255, 255, 180))
         pen.setWidth(2)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setPen(pen)
 
         n = len(self._data)
-        bar_width = max(2, w / max(n, 1))
+        bar_width = max(3, w / max(n, 1))
         center_y = h / 2
-        max_display_h = h * 0.45
+        max_display_h = h * 0.35
 
-        for i, rms in enumerate(self._data):
+        for i, height in enumerate(self._data):
             x = int(i * bar_width + bar_width / 2)
-            bar_h = min(rms * h * 4, max_display_h)
+            bar_h = min(height * h, max_display_h)
             painter.drawLine(x, int(center_y - bar_h), x, int(center_y + bar_h))
-
-        # Center line
-        painter.setPen(QPen(QColor(255, 255, 255, 40), 1))
-        painter.drawLine(0, int(center_y), w, int(center_y))
 
         painter.end()

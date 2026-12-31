@@ -141,10 +141,17 @@ class DictationJobQueue:
             return None
 
     def mark_updated(self, job: DictationJob) -> None:
-        """Persist an updated job (e.g. after STT or injection)."""
+        """Persist an updated job; auto-prune terminal states (except WAITING_FOR_USER)."""
         with self._lock:
             if job.job_id in self._jobs:
                 self._jobs[job.job_id] = job
+            # Auto-prune terminal states that no longer occupy queue capacity
+            terminal = {JobState.SUCCEEDED, JobState.NO_SPEECH, JobState.FAILED}
+            if job.state in terminal and job.job_id in self._jobs:
+                del self._jobs[job.job_id]
+                self._pending = [j for j in self._pending if j != job.job_id]
+                self._processing.discard(job.job_id)
+                _logger.info("Job auto-pruned id=%s state=%s", job.job_id, job.state)
         self._notify(job, "updated")
 
     def mark_processing_done(self, job_id: UUID) -> None:
