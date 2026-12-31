@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/
 - 屏幕 OCR（M5）
 - 设置界面扩展（M5）
 
-## [0.2.0] - 2026-01-XX
+## [0.1.1-alpha] - 2027-1-1
 
 ### Added — M2 核心体验
 
@@ -43,8 +43,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/
 - 修复 Toggle 模式 HUD 提示不显示的问题。
 - 修复录音时长被周期刷新覆盖导致始终显示 0.0s 的问题。
 - 修复队列数字只增不减的问题。
-
-## [0.1.0-alpha] - 2026-12-30
 
 ## [0.1.0-alpha] - 2026-12-30
 
