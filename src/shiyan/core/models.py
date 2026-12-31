@@ -163,6 +163,9 @@ class DictationJob:
     raw_text: str | None = None
     enhanced_text: str | None = None
     stt_engine: str | None = None
+    stt_latency_ms: int | None = None
+    llm_latency_ms: int | None = None
+    end_to_end_latency_ms: int | None = None
     injection_status: InjectionStatus = InjectionStatus.NOT_ATTEMPTED
     error_reason: str | None = None
 
@@ -183,6 +186,9 @@ class DictationJob:
         raw_text: str | None = None,
         enhanced_text: str | None = None,
         stt_engine: str | None = None,
+        stt_latency_ms: int | None = None,
+        llm_latency_ms: int | None = None,
+        end_to_end_latency_ms: int | None = None,
         injection_status: InjectionStatus | None = None,
         error_reason: str | None = None,
     ) -> "DictationJob":
@@ -207,6 +213,12 @@ class DictationJob:
             updates["enhanced_text"] = enhanced_text
         if stt_engine is not None:
             updates["stt_engine"] = stt_engine
+        if stt_latency_ms is not None:
+            updates["stt_latency_ms"] = stt_latency_ms
+        if llm_latency_ms is not None:
+            updates["llm_latency_ms"] = llm_latency_ms
+        if end_to_end_latency_ms is not None:
+            updates["end_to_end_latency_ms"] = end_to_end_latency_ms
         if injection_status is not None:
             updates["injection_status"] = injection_status
         return replace(self, **updates)

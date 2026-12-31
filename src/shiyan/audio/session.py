@@ -3,6 +3,7 @@
 import hashlib
 import threading
 import wave
+from collections import deque
 from pathlib import Path
 from uuid import UUID
 
@@ -43,6 +44,7 @@ class AudioRecordingSession:
         self._wav_file: wave.Wave_write | None = None
         self._frame_count = 0
         self._max_rms = 0.0
+        self._rms_history: deque[float] = deque(maxlen=100)
         self._lock = threading.Lock()
         self._artifact: AudioArtifact | None = None
         self._error: Exception | None = None
@@ -65,6 +67,11 @@ class AudioRecordingSession:
     def max_rms(self) -> float:
         with self._lock:
             return self._max_rms
+
+    @property
+    def rms_history(self) -> list[float]:
+        with self._lock:
+            return list(self._rms_history)
 
     def start(self) -> None:
         if self._wav_file is not None:
@@ -126,5 +133,6 @@ class AudioRecordingSession:
                 if owned.size:
                     rms = float(np.sqrt(np.mean(np.square(owned))))
                     self._max_rms = max(self._max_rms, rms)
+                    self._rms_history.append(rms)
             except Exception as exc:
                 self._error = exc

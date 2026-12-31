@@ -108,9 +108,9 @@ class HistoryStore:
                     job.raw_text,
                     job.enhanced_text,
                     job.stt_engine,
-                    None,
-                    None,
-                    None,
+                    job.stt_latency_ms,
+                    job.llm_latency_ms,
+                    job.end_to_end_latency_ms,
                     job.state.value,
                     job.injection_status.value,
                     job.error_reason,
@@ -162,6 +162,120 @@ class HistoryStore:
             self._connection.commit()
             return cursor.rowcount > 0
 
+    def search_jobs(
+        self,
+        query: str,
+        *,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[dict[str, object]]:
+        """Search raw_text, enhanced_text, app_process and error_reason."""
+        self._require_connection()
+        pattern = f"%{query}%"
+        with self._lock:
+            rows = self._connection.execute(
+                """
+                SELECT * FROM transcriptions
+                WHERE raw_text LIKE ? OR enhanced_text LIKE ?
+                   OR app_process LIKE ? OR error_reason LIKE ?
+                ORDER BY updated_at DESC LIMIT ? OFFSET ?
+                """,
+                (pattern, pattern, pattern, pattern, limit, offset),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_latency_stats(self, *, days: int = 7) -> dict[str, int | None]:
+        """Return P50/P95 STT and end-to-end latency in milliseconds.
+
+        Only considers jobs that have the corresponding latency recorded
+        within the last ``days``.
+        """
+        self._require_connection()
+        from datetime import timedelta
+
+        since = (datetime.now(UTC) - timedelta(days=days)).isoformat()
+        with self._lock:
+            stt = self._connection.execute(
+                """
+                SELECT stt_latency_ms FROM transcriptions
+                WHERE stt_latency_ms IS NOT NULL AND updated_at > ?
+                ORDER BY stt_latency_ms
+                """,
+                (since,),
+            ).fetchall()
+            e2e = self._connection.execute(
+                """
+                SELECT end_to_end_latency_ms FROM transcriptions
+                WHERE end_to_end_latency_ms IS NOT NULL AND updated_at > ?
+                ORDER BY end_to_end_latency_ms
+                """,
+                (since,),
+            ).fetchall()
+
+        def _percentile(values: list[tuple[int | None]], p: float) -> int | None:
+            nums = [v[0] for v in values if v[0] is not None]
+            if not nums:
+                return None
+            idx = int(len(nums) * p)
+            idx = min(idx, len(nums) - 1)
+            return nums[idx]
+
+        return {
+            "stt_p50": _percentile(stt, 0.50),
+            "stt_p95": _percentile(stt, 0.95),
+            "e2e_p50": _percentile(e2e, 0.50),
+            "e2e_p95": _percentile(e2e, 0.95),
+            "sample_count": len(stt),
+        }
+
+    def prune_old_jobs(self, days: int, *, statuses: set[str] | None = None) -> int:
+        """Remove jobs older than ``days`` whose status is in ``statuses``.
+
+        Defaults to pruning terminal states (succeeded, no_speech, failed).
+        Returns the number of rows deleted.
+        """
+        self._require_connection()
+        from datetime import timedelta
+
+        if statuses is None:
+            statuses = {JobState.SUCCEEDED.value, JobState.NO_SPEECH.value, JobState.FAILED.value}
+        since = (datetime.now(UTC) - timedelta(days=days)).isoformat()
+        placeholders = ",".join("?" * len(statuses))
+        with self._lock:
+            cursor = self._connection.execute(
+                f"""
+                DELETE FROM transcriptions
+                WHERE updated_at < ? AND status IN ({placeholders})
+                """,
+                (since, *statuses),
+            )
+            self._connection.commit()
+            return cursor.rowcount
+
+    def get_storage_stats(self) -> dict[str, int]:
+        """Return counts by status and total row count."""
+        self._require_connection()
+        with self._lock:
+            total = self._connection.execute("SELECT COUNT(*) FROM transcriptions").fetchone()[0]
+            succeeded = self._connection.execute(
+                "SELECT COUNT(*) FROM transcriptions WHERE status = ?",
+                (JobState.SUCCEEDED.value,),
+            ).fetchone()[0]
+            failed = self._connection.execute(
+                "SELECT COUNT(*) FROM transcriptions WHERE status = ?",
+                (JobState.FAILED.value,),
+            ).fetchone()[0]
+            waiting = self._connection.execute(
+                "SELECT COUNT(*) FROM transcriptions WHERE status = ?",
+                (JobState.WAITING_FOR_USER.value,),
+            ).fetchone()[0]
+        return {
+            "total": total,
+            "succeeded": succeeded,
+            "failed": failed,
+            "waiting_user": waiting,
+        }
+
     def count_jobs(self, status: JobState | None = None) -> int:
         self._require_connection()
         with self._lock:
@@ -188,9 +302,9 @@ class HistoryStore:
             job.raw_text,
             job.enhanced_text,
             job.stt_engine,
-            None,
-            None,
-            None,
+            job.stt_latency_ms,
+            job.llm_latency_ms,
+            job.end_to_end_latency_ms,
             job.state.value,
             job.injection_status.value,
             job.error_reason,

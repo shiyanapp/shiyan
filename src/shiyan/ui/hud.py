@@ -5,9 +5,11 @@ import sys
 from ctypes import wintypes
 from typing import Any
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QMouseEvent, QScreen
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+
+from shiyan.ui.waveform_widget import WaveformWidget
 
 _GWL_EXSTYLE = -20
 _WS_EX_NOACTIVATE = 0x08000000
@@ -35,20 +37,69 @@ class NonActivatingHud(QWidget):
         container.setStyleSheet(
             "#hudContainer { background-color: rgba(32, 36, 44, 235);"
             " border-radius: 14px; }"
-            "QLabel { color: white; padding: 8px 14px; font-size: 14px; }"
+            "QLabel { color: white; padding: 4px 10px; font-size: 13px; }"
+            "QLabel#badge { color: #64c8ff; font-size: 11px; padding: 2px 8px; }"
         )
-        layout = QHBoxLayout(container)
-        layout.setContentsMargins(4, 4, 4, 4)
-        self._status_label = QLabel("拾言 · 等待录音", container)
-        layout.addWidget(self._status_label)
 
-        root_layout = QHBoxLayout(self)
-        root_layout.setContentsMargins(0, 0, 0, 0)
-        root_layout.addWidget(container)
-        self.setFixedSize(320, 58)
+        # Top row: status + badge
+        top_layout = QHBoxLayout()
+        top_layout.setContentsMargins(4, 4, 4, 0)
+        top_layout.setSpacing(4)
+        self._status_label = QLabel("拾言 · 等待录音", container)
+        top_layout.addWidget(self._status_label, stretch=1)
+        self._badge_label = QLabel("", container)
+        self._badge_label.setObjectName("badge")
+        top_layout.addWidget(self._badge_label)
+
+        # Waveform area
+        self._waveform = WaveformWidget(container)
+        self._waveform.setVisible(False)
+
+        root_layout = QVBoxLayout(container)
+        root_layout.setContentsMargins(6, 6, 6, 6)
+        root_layout.setSpacing(2)
+        root_layout.addLayout(top_layout)
+        root_layout.addWidget(self._waveform)
+
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(container)
+        self.setFixedSize(340, 72)
+
+        # Recording pulse animation
+        self._pulse_timer = QTimer(self)
+        self._pulse_timer.timeout.connect(self._on_pulse)
+        self._pulse_alpha = 0
+        self._pulse_direction = 1
+        self._is_recording = False
+
+    # ---- Public API ----
 
     def set_status(self, text: str) -> None:
         self._status_label.setText(text)
+
+    def set_badge(self, text: str) -> None:
+        self._badge_label.setText(text)
+        self._badge_label.setVisible(bool(text))
+
+    def set_waveform(self, data: list[float]) -> None:
+        """Update waveform display. Pass empty list to hide."""
+        if data:
+            self._waveform.setVisible(True)
+            self._waveform.set_data(data)
+            self.setFixedSize(340, 88)
+        else:
+            self._waveform.setVisible(False)
+            self.setFixedSize(340, 72)
+
+    def set_recording(self, active: bool) -> None:
+        """Start or stop the recording pulse animation."""
+        self._is_recording = active
+        if active:
+            self._pulse_timer.start(60)
+        else:
+            self._pulse_timer.stop()
+            self._status_label.setStyleSheet("")
 
     def show_without_activating(self, screen: QScreen | None = None) -> None:
         """Position on the target screen and show without activating the HUD."""
@@ -58,6 +109,25 @@ class NonActivatingHud(QWidget):
         self.raise_()
         # Qt can recreate/apply styles during show; apply the extended style once more.
         self._apply_windows_no_activate()
+
+    # ---- Animation ----
+
+    def _on_pulse(self) -> None:
+        if not self._is_recording:
+            return
+        self._pulse_alpha += self._pulse_direction * 15
+        if self._pulse_alpha >= 80:
+            self._pulse_alpha = 80
+            self._pulse_direction = -1
+        elif self._pulse_alpha <= 0:
+            self._pulse_alpha = 0
+            self._pulse_direction = 1
+        color = f"rgba(100, 200, 255, {self._pulse_alpha})"
+        self._status_label.setStyleSheet(
+            f"color: white; padding: 4px 10px; font-size: 13px; background-color: {color}; border-radius: 6px;"
+        )
+
+    # ---- Geometry & Window behavior ----
 
     def _move_to_screen(self, screen: QScreen | None) -> None:
         if screen is None:

@@ -7,13 +7,14 @@ from pathlib import Path
 from uuid import UUID
 
 from PySide6.QtCore import QObject, QTimer, Signal
-from PySide6.QtWidgets import QApplication, QMenu, QStyle, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QMenu, QStyle, QSystemTrayIcon, QWidget
 
 from shiyan.audio.session import AudioRecordingSession
 from shiyan.audio.source import NativeAudioSource
 from shiyan.audio.vad import SileroVadAnalyzer
 from shiyan.context.window import WindowInspector
 from shiyan.core.coordinator import RecordingCommand, RecordingStateMachine, RecordingTransition
+from shiyan.core.job_queue import DictationJobQueue
 from shiyan.core.models import (
     ContextSnapshot,
     DictationJob,
@@ -81,8 +82,15 @@ class ShiyanApp(QObject):
         self._active_target: TargetSnapshot | None = None
         self._pressed_keys: set[int] = set()
         self._shutdown = False
-        self._busy = False
         self._sequence = 0
+
+        # Queue
+        self._queue = DictationJobQueue()
+        self._queue.add_listener(self._on_queue_event)
+        self._processor_thread = threading.Thread(
+            target=self._process_loop, name="shiyan-processor", daemon=True
+        )
+        self._processor_thread.start()
 
         # UI
         self.hud = NonActivatingHud()
@@ -92,6 +100,8 @@ class ShiyanApp(QObject):
         self._tray = QSystemTrayIcon(self)
         self._tray.setIcon(QApplication.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon))
         self._tray.setToolTip("拾言")
+        self._history_panel: QWidget | None = None
+
         self._tray_menu = QMenu()
         self._tray_menu.addAction("打开设置（暂不可用）", lambda: None)
         self._tray_menu.addSeparator()
@@ -101,6 +111,7 @@ class ShiyanApp(QObject):
         self._action_copy_waiting = self._tray_menu.addAction(
             "查看等待用户 (0)", self._copy_waiting_user_result
         )
+        self._tray_menu.addAction("历史管理", self._open_history)
         self._tray_menu.addSeparator()
         self._tray_menu.addAction("退出", QApplication.quit)
         self._tray.setContextMenu(self._tray_menu)
@@ -149,7 +160,7 @@ class ShiyanApp(QObject):
 
         if event.is_keydown:
             transition = self._machine.on_key_down(
-                auto_repeat=repeated, queue_has_capacity=not self._busy
+                auto_repeat=repeated, queue_has_capacity=self._queue.has_capacity
             )
         else:
             transition = self._machine.on_key_up()
@@ -162,7 +173,14 @@ class ShiyanApp(QObject):
         if self._active_recording is not None:
             elapsed = self._active_recording.frame_count / 16_000
             rms = self._active_recording.max_rms
+            history = self._active_recording.rms_history
+            self.hud.set_waveform(history)
             self.hud.set_status(f"拾言 · 录音中 {elapsed:.1f}s  RMS={rms:.4f}")
+            stats = self._queue.stats()
+            if stats.total > 1:
+                self.hud.set_badge(f"队列 {stats.total}")
+            else:
+                self.hud.set_badge("")
 
     def _handle_transition(self, transition: RecordingTransition) -> None:
         if transition.command is RecordingCommand.START:
@@ -174,7 +192,10 @@ class ShiyanApp(QObject):
         elif transition.command is RecordingCommand.CANCEL:
             self._cancel_recording()
         elif transition.command is RecordingCommand.QUEUE_FULL:
-            self.hud.set_status("拾言 · 上一个任务仍在处理")
+            stats = self._queue.stats()
+            self.hud.set_status(
+                f"拾言 · 队列已满 ({stats.total}/{DictationJobQueue.MAX_UNFINISHED})"
+            )
 
     # ---- Recording ----
 
@@ -195,7 +216,7 @@ class ShiyanApp(QObject):
             self._active_recording = AudioRecordingSession(session_model, source, path)
             self._active_recording.start()
             self._active_target = target
-            self._busy = True
+            self.hud.set_recording(True)
             self.hud.set_status(f"拾言 · 目标：{target.process_name or '未知'} ｜松开右 Ctrl 结束")
             _logger.info("Recording started session=%s target=%s", session_id, target.process_name)
         except Exception as exc:
@@ -211,18 +232,20 @@ class ShiyanApp(QObject):
         sequence = self._sequence
         self._active_recording = None
         self._active_target = None
+        self.hud.set_recording(False)
+        self.hud.set_waveform([])
+        self.hud.set_badge("")
         self.hud.set_status("拾言 · 本地识别中")
 
         def _run() -> None:
             try:
                 artifact = recording.stop()
-                self._process_artifact(artifact, target, sequence)
+                self._submit_artifact(artifact, target, sequence)
             except Exception as exc:
-                _logger.exception("Recording processing failed")
+                _logger.exception("Recording stop/submit failed")
                 self.status_message.emit(f"处理失败：{exc}")
-                self._busy = False
 
-        threading.Thread(target=_run, name="shiyan-process-recording", daemon=True).start()
+        threading.Thread(target=_run, name="shiyan-stop-recording", daemon=True).start()
 
     def _cancel_recording(self) -> None:
         if self._active_recording is None:
@@ -237,20 +260,20 @@ class ShiyanApp(QObject):
             )
         except Exception as exc:
             _logger.warning("Cancel recording failed: %s", exc)
-        self._busy = False
+        self.hud.set_recording(False)
+        self.hud.set_waveform([])
+        self.hud.set_badge("")
         self.hud.set_status("拾言 · 已取消")
 
-    # ---- Processing pipeline ----
+    # ---- Queue integration ----
 
-    def _process_artifact(self, artifact, target: TargetSnapshot | None, sequence: int) -> None:
+    def _submit_artifact(self, artifact, target: TargetSnapshot | None, sequence: int) -> None:
+        """Create a Job from the artifact and submit it to the processing queue."""
         if artifact.state.value == "cancelled":
             self.status_message.emit("已取消")
-            self._busy = False
             return
 
-        job: DictationJob | None = None
         try:
-            # Build job
             job = DictationJob(
                 job_id=artifact.artifact_id,
                 sequence=sequence,
@@ -266,25 +289,73 @@ class ShiyanApp(QObject):
                 created_at=utc_now(),
                 updated_at=utc_now(),
             )
-
-            # Persist before STT
             self._history.insert_job(job)
+            self._queue.submit(job)
+        except Exception as exc:
+            _logger.exception("Artifact submission failed")
+            self.status_message.emit(f"提交失败：{exc}")
 
+    def _on_queue_event(self, job: DictationJob, event: str) -> None:
+        """Update HUD / tray when queue state changes."""
+        if event == "submitted":
+            stats = self._queue.stats()
+            if stats.total > 1:
+                self.hud.set_status(
+                    f"拾言 · 队列中 {stats.pending} 待处理 / {stats.processing} 识别中"
+                )
+        elif event == "updated":
+            if job.state == JobState.SUCCEEDED:
+                self.status_message.emit(f"已注入 #{job.sequence}")
+            elif job.state == JobState.WAITING_FOR_USER:
+                self.status_message.emit(f"#{job.sequence} 等待用户处理")
+            self._refresh_tray_menu()
+
+    # ---- Processing loop (runs on a dedicated thread) ----
+
+    def _process_loop(self) -> None:
+        """Continuously pick jobs from the queue and run VAD/STT/injection."""
+        import time
+
+        while not self._shutdown:
+            job = self._queue.take_next()
+            if job is None:
+                time.sleep(0.05)
+                continue
+            try:
+                self._process_job(job)
+            except Exception:
+                _logger.exception("Unhandled exception in process_loop")
+            finally:
+                self._queue.mark_processing_done(job.job_id)
+
+    def _process_job(self, job: DictationJob) -> None:
+        """Run VAD, STT, and injection for a single job."""
+        try:
             # VAD
             from shiyan.audio.recorder import read_wav_float32
 
-            audio = read_wav_float32(artifact.path)
+            audio = read_wav_float32(job.audio_path)
             analysis = self._vad.analyze(audio)
             if analysis.no_speech:
-                job = job.transition(JobState.NO_SPEECH, error_reason="no_speech")
-                self._history.update_job(job)
-                self.status_message.emit("未检测到语音")
-                self._busy = False
+                updated = job.transition(JobState.NO_SPEECH, error_reason="no_speech")
+                self._history.update_job(updated)
+                self._queue.mark_updated(updated)
+                self.status_message.emit(f"#{job.sequence} 未检测到语音")
                 return
 
             # STT
-            job = job.transition(JobState.TRANSCRIBING)
-            self._history.update_job(job)
+            transcribing = job.transition(JobState.TRANSCRIBING)
+            self._history.update_job(transcribing)
+            self._queue.mark_updated(transcribing)
+
+            import os
+            import time
+
+            _debug_delay = int(os.environ.get("SHIYAN_DEBUG_STT_DELAY_MS", "0")) / 1000.0
+            if _debug_delay > 0:
+                time.sleep(_debug_delay)
+
+            stt_start = time.monotonic()
             if not self._worker.is_available():
                 self._worker.start()
             result = self._worker.transcribe(
@@ -293,45 +364,50 @@ class ShiyanApp(QObject):
                 hints=(),
                 job_id=job.job_id,
                 cancel_token=CancellationToken(),
-                revision=0,
+                revision=transcribing.revision,
             )
+            stt_ms = int((time.monotonic() - stt_start) * 1000)
             if not result.text.strip():
                 raise RuntimeError("识别结果为空")
 
             cleaned = clean(result.text)
-            job = job.transition(
+            e2e_ms = int((time.monotonic() - job.created_at.timestamp()) * 1000)
+            ready = transcribing.transition(
                 JobState.READY_TO_INJECT,
                 raw_text=result.text,
                 enhanced_text=cleaned,
                 stt_engine=result.engine_id,
+                stt_latency_ms=stt_ms,
+                end_to_end_latency_ms=e2e_ms,
             )
-            self._history.update_job(job)
-            self._inject_text(job)
+            self._history.update_job(ready)
+            self._queue.mark_updated(ready)
+
+            # Injection
+            self._inject_job(ready)
         except Exception as exc:
-            if job is not None and job.state is not JobState.FAILED:
+            if job.state is not JobState.FAILED:
                 try:
                     failed = job.transition(
                         JobState.FAILED,
                         error_reason=f"{type(exc).__name__}: {exc}",
                     )
                     self._history.update_job(failed)
+                    self._queue.mark_updated(failed)
                 except Exception:
                     pass
-            self.status_message.emit(f"识别失败：{exc}")
-            self._busy = False
+            self.status_message.emit(f"#{job.sequence} 识别失败：{exc}")
 
-    def _inject_text(self, job: DictationJob) -> None:
+    def _inject_job(self, job: DictationJob) -> None:
         result = self._injector.inject(job)
         final_job = self._injector.finalize_job(job, result)
         self._history.update_job(final_job)
+        self._queue.mark_updated(final_job)
         if result.success:
-            self.status_message.emit(f"已注入 ({result.method}) {len(result.text)} 字符")
             _logger.info("Injection succeeded for job=%s method=%s", job.job_id, result.method)
         else:
-            self.status_message.emit(f"未自动注入：{result.error}")
             _logger.warning("Injection failed for job=%s: %s", job.job_id, result.error)
         self._refresh_tray_menu()
-        self._busy = False
 
     def _on_status(self, message: str) -> None:
         self.hud.set_status(f"拾言 · {message}")
@@ -353,9 +429,14 @@ class ShiyanApp(QObject):
                 pass
             self._active_recording = None
         self._worker.stop()
+        # Give the processor loop a moment to finish the current job.
+        if self._processor_thread is not None and self._processor_thread.is_alive():
+            self._processor_thread.join(timeout=3.0)
         self._history.close()
         self._tray.hide()
         self.hud.hide()
+        if self._history_panel is not None:
+            self._history_panel.close()
 
     def _copy_latest_result(self) -> None:
         """Copy the most recent enhanced_text (success or waiting) to clipboard."""
@@ -384,6 +465,16 @@ class ShiyanApp(QObject):
         QApplication.clipboard().setText(text)
         self.status_message.emit(f"已复制等待用户结果（{len(text)} 字符）")
         _logger.info("Copied waiting-for-user result job=%s", jobs[0]["id"])
+
+    def _open_history(self) -> None:
+        """Show or raise the history management panel."""
+        if self._history_panel is None:
+            from shiyan.ui.history_panel import HistoryPanel
+
+            self._history_panel = HistoryPanel(self._history)
+        self._history_panel.show()
+        self._history_panel.raise_()
+        self._history_panel.activateWindow()
 
     def _refresh_tray_menu(self) -> None:
         """Update tray menu labels based on current history state."""
