@@ -1,7 +1,4 @@
-"""Non-activating frameless HUD for recording feedback.
-
-Visual design follows docs/HUD Design Mockup.png and docs/hud-design.md.
-"""
+"""Non-activating frameless HUD for recording feedback."""
 
 import ctypes
 import sys
@@ -19,46 +16,16 @@ _WS_EX_NOACTIVATE = 0x08000000
 _WM_MOUSEACTIVATE = 0x0021
 _MA_NOACTIVATE = 3
 
-# Design tokens from mockup
-_COLORS = {
-    "idle": "#5c6b7a",      # neutral gray-blue
-    "recording": "#e74c3c",  # soft red
-    "processing": "#3498db", # blue
-    "blocked": "#f39c12",    # amber
-    "customizing": "#9b59b6",# purple
-    "success": "#27ae60",    # green
-    "error": "#e74c3c",      # red
-}
-
+# Recording deliberately shares the neutral HUD surface. State is communicated
+# through content, not by recolouring the entire floating window.
 _STATE_STYLES = {
-    "idle": """
-        background-color: rgba(44, 52, 64, 240);
-        border-radius: 14px;
-    """,
-    "recording": """
-        background-color: rgba(231, 76, 60, 220);
-        border-radius: 14px;
-    """,
-    "processing": """
-        background-color: rgba(52, 152, 219, 220);
-        border-radius: 14px;
-    """,
-    "blocked": """
-        background-color: rgba(243, 156, 18, 220);
-        border-radius: 14px;
-    """,
-    "customizing": """
-        background-color: rgba(155, 89, 182, 220);
-        border-radius: 14px;
-    """,
-    "success": """
-        background-color: rgba(39, 174, 96, 220);
-        border-radius: 14px;
-    """,
-    "error": """
-        background-color: rgba(231, 76, 60, 220);
-        border-radius: 14px;
-    """,
+    "idle": "background-color: rgba(35, 42, 51, 245);",
+    "recording": "background-color: rgba(35, 42, 51, 245);",
+    "processing": "background-color: rgba(52, 152, 219, 220);",
+    "blocked": "background-color: rgba(243, 156, 18, 220);",
+    "customizing": "background-color: rgba(155, 89, 182, 220);",
+    "success": "background-color: rgba(39, 174, 96, 220);",
+    "error": "background-color: rgba(231, 76, 60, 220);",
 }
 
 
@@ -76,57 +43,66 @@ class NonActivatingHud(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self._drag_offset: QPoint | None = None
+        self._recording_visual = False
 
         container = QWidget(self)
         container.setObjectName("hudContainer")
         self._container = container
+        container.setStyleSheet("""
+            #hudContainer { background: rgba(35, 42, 51, 245); border: 1px solid rgba(255,255,255,18); border-radius: 18px; }
+            QLabel { background: transparent; }
+            QLabel#hudIcon { color: #ffffff; font-size: 18px; padding: 0; }
+            QLabel#hudStatus { color: #ffffff; font-size: 17px; font-weight: 650; padding: 0; }
+            QLabel#hudHint { color: rgba(255,255,255,190); font-size: 13px; padding: 0; }
+            QLabel#hudBadge { color: #ffffff; font-size: 11px; padding: 0; background: rgba(255,255,255,50); border-radius: 16px; }
+        """)
 
-        # Top row: icon + status + badge
-        top_layout = QHBoxLayout()
-        top_layout.setContentsMargins(10, 8, 10, 4)
-        top_layout.setSpacing(6)
+        self._content_row = QWidget(container)
+        top_layout = QHBoxLayout(self._content_row)
+        top_layout.setContentsMargins(16, 0, 16, 0)
+        top_layout.setSpacing(8)
 
-        self._icon_label = QLabel("🪶", container)
-        self._icon_label.setStyleSheet("font-size: 16px; padding: 0;")
+        self._icon_label = QLabel("🪶", self._content_row)
+        self._icon_label.setObjectName("hudIcon")
+        self._icon_label.setFixedWidth(24)
+        self._icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         top_layout.addWidget(self._icon_label)
 
-        self._status_label = QLabel("拾言", container)
-        self._status_label.setStyleSheet("color: white; font-size: 13px; font-weight: bold; padding: 0;")
-        top_layout.addWidget(self._status_label, stretch=1)
+        self._status_label = QLabel("拾言", self._content_row)
+        self._status_label.setObjectName("hudStatus")
+        top_layout.addWidget(self._status_label)
 
-        self._badge_label = QLabel("", container)
-        self._badge_label.setStyleSheet(
-            "color: white; font-size: 11px; padding: 2px 8px;"
-            "background-color: rgba(255,255,255,60); border-radius: 8px;"
-        )
+        self._hint_label = QLabel("", self._content_row)
+        self._hint_label.setObjectName("hudHint")
+        top_layout.addWidget(self._hint_label, stretch=1)
+
+        self._badge_label = QLabel("", self._content_row)
+        self._badge_label.setObjectName("hudBadge")
+        self._badge_label.setFixedSize(32, 32)
+        self._badge_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._badge_label.setVisible(False)
         top_layout.addWidget(self._badge_label)
 
-        # Subtitle row: hints
-        self._hint_label = QLabel("", container)
-        self._hint_label.setStyleSheet("color: rgba(255,255,255,180); font-size: 11px; padding: 0 10px;")
-        self._hint_label.setVisible(False)
-
-        # Waveform area
-        self._waveform = WaveformWidget(container)
+        self._waveform = WaveformWidget(self._content_row)
         self._waveform.setVisible(False)
+        self._waveform.setFixedWidth(60)
+        top_layout.addWidget(self._waveform)
+
+        # Hide waveform entirely per user request
+        self._waveform.hide()
 
         root_layout = QVBoxLayout(container)
         root_layout.setContentsMargins(0, 0, 0, 0)
-        root_layout.setSpacing(2)
-        root_layout.addLayout(top_layout)
-        root_layout.addWidget(self._hint_label)
-        root_layout.addWidget(self._waveform)
+        root_layout.setSpacing(0)
+        root_layout.addWidget(self._content_row)
 
         outer = QHBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(container)
-        self.setFixedSize(360, 64)
+        self.setFixedSize(360, 58)
+        self._content_row.setFixedHeight(58)
 
-        # Apply initial style
         self._apply_state_style("idle")
-
-        # Recording pulse animation
         self._pulse_timer = QTimer(self)
         self._pulse_timer.timeout.connect(self._on_pulse)
         self._pulse_alpha = 0
@@ -138,69 +114,63 @@ class NonActivatingHud(QWidget):
     def set_status(self, text: str) -> None:
         self._status_label.setText(text)
 
+    def set_icon(self, emoji: str) -> None:
+        """Set the leading icon emoji."""
+        self._icon_label.setText(emoji)
+
     def set_hint(self, text: str) -> None:
-        """Set secondary hint text below the main status."""
         self._hint_label.setText(text)
-        self._hint_label.setVisible(bool(text))
+        self._hint_label.setVisible(bool(text) and not self._recording_visual)
 
     def set_badge(self, text: str) -> None:
         self._badge_label.setText(text)
-        self._badge_label.setVisible(bool(text))
+        self._badge_label.setVisible(bool(text) and not self._recording_visual)
 
     def set_state_style(self, state: str) -> None:
-        """Apply color scheme for the given state."""
         self._apply_state_style(state)
 
     def set_waveform(self, data: list[float]) -> None:
-        """Update waveform display. Pass empty list to hide."""
-        if data:
-            self._waveform.setVisible(True)
-            self._waveform.set_data(data)
-            self.setFixedSize(360, 80)
-        else:
-            self._waveform.setVisible(False)
-            self.setFixedSize(360, 64)
+        # Waveform disabled per user request; just update visibility flags
+        self._recording_visual = False
+        self._badge_label.setVisible(bool(self._badge_label.text()))
+        self._hint_label.setVisible(bool(self._hint_label.text()))
 
     def set_recording(self, active: bool) -> None:
-        """Start or stop the recording pulse animation."""
         self._is_recording = active
         if active:
-            self._pulse_timer.start(60)
+            self._pulse_timer.start(80)
         else:
             self._pulse_timer.stop()
-            self._status_label.setStyleSheet("color: white; font-size: 13px; font-weight: bold; padding: 0;")
+            self._status_label.setStyleSheet("")
 
     def show_without_activating(self, screen: QScreen | None = None) -> None:
-        """Position on the target screen and show without activating the HUD."""
         self._apply_windows_no_activate()
         self._move_to_screen(screen or QGuiApplication.primaryScreen())
         self.show()
         self.raise_()
         self._apply_windows_no_activate()
 
-    # ---- Animation ----
-
     def _on_pulse(self) -> None:
-        if not self._is_recording:
+        if not self._is_recording or self._recording_visual:
             return
-        self._pulse_alpha += self._pulse_direction * 15
-        if self._pulse_alpha >= 60:
-            self._pulse_alpha = 60
+        self._pulse_alpha += self._pulse_direction * 12
+        if self._pulse_alpha >= 48:
+            self._pulse_alpha = 48
             self._pulse_direction = -1
         elif self._pulse_alpha <= 0:
             self._pulse_alpha = 0
             self._pulse_direction = 1
-        self._status_label.setStyleSheet(
-            f"color: rgba(255,255,255,{200 + self._pulse_alpha // 3}); font-size: 13px; font-weight: bold; padding: 0;"
-        )
-
-    # ---- Styling ----
 
     def _apply_state_style(self, state: str) -> None:
         style = _STATE_STYLES.get(state, _STATE_STYLES["idle"])
-        self._container.setStyleSheet(f"#hudContainer {{ {style} }}")
-
-    # ---- Geometry & Window behavior ----
+        self._container.setStyleSheet(f"""
+            #hudContainer {{ {style} border: 1px solid rgba(255,255,255,18); border-radius: 18px; }}
+            #hudContainer QLabel {{ background: transparent; }}
+            #hudContainer QLabel#hudIcon {{ color: #ffffff; font-size: 18px; padding: 0; }}
+            #hudContainer QLabel#hudStatus {{ color: #ffffff; font-size: 17px; font-weight: 650; padding: 0; }}
+            #hudContainer QLabel#hudHint {{ color: rgba(255,255,255,190); font-size: 13px; padding: 0; }}
+            #hudContainer QLabel#hudBadge {{ color: #ffffff; font-size: 11px; padding: 3px 9px; background: rgba(255,255,255,35); border-radius: 10px; }}
+        """)
 
     def _move_to_screen(self, screen: QScreen | None) -> None:
         if screen is None:
@@ -220,7 +190,6 @@ class NonActivatingHud(QWidget):
         set_style = user32.SetWindowLongW
         set_style.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
         set_style.restype = ctypes.c_long
-
         hwnd = wintypes.HWND(int(self.winId()))
         style = get_style(hwnd, _GWL_EXSTYLE)
         if style & _WS_EX_NOACTIVATE:
@@ -232,7 +201,6 @@ class NonActivatingHud(QWidget):
             raise OSError(error, "SetWindowLongW(WS_EX_NOACTIVATE) failed")
 
     def nativeEvent(self, event_type: Any, message: Any) -> Any:
-        """Return MA_NOACTIVATE when Windows asks how a HUD click should activate it."""
         if sys.platform == "win32" and bytes(event_type) == b"windows_generic_MSG":
             win_message = wintypes.MSG.from_address(int(message))
             if win_message.message == _WM_MOUSEACTIVATE:
@@ -241,7 +209,8 @@ class NonActivatingHud(QWidget):
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() is Qt.MouseButton.LeftButton:
-            self._drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            self._drag_offset = event.globalPosition().toPoint() - \
+                self.frameGeometry().topLeft()
             event.accept()
             return
         super().mousePressEvent(event)
@@ -261,6 +230,5 @@ class NonActivatingHud(QWidget):
         super().mouseReleaseEvent(event)
 
     def closeEvent(self, event: Any) -> None:
-        """Accept close without allowing focus activation."""
         self.hide()
         event.accept()

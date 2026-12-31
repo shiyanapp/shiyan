@@ -60,6 +60,9 @@ class FakeHud:
     def set_state_style(self, state: str) -> None:
         self.state_style = state
 
+    def set_icon(self, emoji: str) -> None:
+        self.icon = emoji
+
 
 class TestStateComputation:
     def test_idle_when_no_recording_no_jobs(self) -> None:
@@ -130,7 +133,7 @@ class TestViewModel:
         ctrl.on_recording_transition(transition)
         ctrl.on_recording_tick(1500, [0.1, 0.2, 0.3])
         assert hud.recording is True
-        assert hud.waveform == [0.3] * 20  # static sound bar
+        assert hud.waveform == []  # waveform disabled
         assert hud.status == "正在录音"
         assert "右 Ctrl" in hud.hint
 

@@ -7,7 +7,7 @@ All UI updates are marshalled to the Qt main thread via signals.
 See docs/hud-design.md for the full specification.
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
@@ -42,6 +42,7 @@ class HUDViewModel:
     recording_mode: str = "ptt"  # "ptt" | "toggle"
     shortcut_hint: str = "右 Ctrl"
     message: str | None = None
+    waveform_data: list[float] = field(default_factory=list)
 
 
 class HUDController(QObject):
@@ -133,10 +134,7 @@ class HUDController(QObject):
     def _on_tick(self, duration_ms: int, rms_history: list[float]) -> None:
         self._recording = True
         vm = self._build_view_model()
-        vm = replace(vm, recording_duration_ms=duration_ms)
-        # Update waveform directly (not part of view model text)
-        self._hud.set_waveform(rms_history)
-        self._hud.set_recording(True)
+        vm = replace(vm, recording_duration_ms=duration_ms, waveform_data=rms_history)
         self._apply_view_model(vm)
 
     def _on_success(self) -> None:
@@ -162,6 +160,9 @@ class HUDController(QObject):
             self._success_timer.stop()
             self._success_timer = None
         vm = self._build_view_model()
+        # Preserve current recording duration during periodic refresh
+        if self._recording and self._current_vm.recording_duration_ms is not None:
+            vm = replace(vm, recording_duration_ms=self._current_vm.recording_duration_ms)
         self._apply_view_model(vm)
 
     # ---- Internal ----
@@ -188,15 +189,16 @@ class HUDController(QObject):
                 if self._last_transition.current == RecordingState.RECORDING_TOGGLE
                 else "ptt"
             )
+        # Preserve recording duration across refreshes
+        duration_ms = self._current_vm.recording_duration_ms if self._recording and hasattr(self, '_current_vm') else None
         vm = HUDViewModel(
             state=state,
             active_job_count=stats.total,
-            recording_duration_ms=None,
+            recording_duration_ms=duration_ms,
             recording_mode=recording_mode,
             shortcut_hint=self._shortcut_hint,
             message=None,
         )
-        self._current_vm = vm
         return vm
 
     def _apply_view_model(self, vm: HUDViewModel) -> None:
@@ -207,6 +209,7 @@ class HUDController(QObject):
             style = "success" if "已上屏" in vm.message else "error"
             self._hud.set_state_style(style)
             self._hud.set_recording(False)
+            self._hud.set_icon("✓" if "已上屏" in vm.message else "✗")
             self._hud.set_waveform([])
             self._hud.set_badge("")
             self._hud.set_status(vm.message)
@@ -214,30 +217,32 @@ class HUDController(QObject):
         elif vm.state == HUDState.IDLE:
             self._hud.set_state_style("idle")
             self._hud.set_recording(False)
+            self._hud.set_icon("🪶")
             self._hud.set_waveform([])
             self._hud.set_badge("")
             self._hud.set_status("拾言")
-            self._hud.set_hint(f"按住或点击{vm.shortcut_hint}开始说话 · Ctrl+Space")
+            self._hud.set_hint(f"按住或点击{vm.shortcut_hint}开始说话")
         elif vm.state == HUDState.RECORDING:
             self._hud.set_state_style("recording")
             self._hud.set_recording(True)
-            # Static sound bar instead of dynamic waveform
-            self._hud.set_waveform([0.3] * 20)
+            self._hud.set_icon("🎙️")
+            # Waveform disabled per user request
+            self._hud.set_waveform([])
+            mode_text = "点击" if vm.recording_mode == "toggle" else "松开"
+            self._hud.set_status("正在录音")
+            self._hud.set_hint(f"{mode_text}{vm.shortcut_hint}结束 · Esc 取消")
+            # Duration takes priority over queue count in badge
             if vm.recording_duration_ms is not None:
                 elapsed = vm.recording_duration_ms / 1000.0
-                mode_text = "点击" if vm.recording_mode == "toggle" else "松开"
-                self._hud.set_status("正在录音")
-                self._hud.set_hint(f"{mode_text}{vm.shortcut_hint}结束")
-                self._hud.set_badge(f"{elapsed:.1f}s")
+                self._hud.set_badge(f"{elapsed:.1f}")
+            elif vm.active_job_count > 0:
+                self._hud.set_badge(str(vm.active_job_count))
             else:
-                self._hud.set_status("正在录音")
-                mode_text = "点击" if vm.recording_mode == "toggle" else "松开"
-                self._hud.set_hint(f"{mode_text}{vm.shortcut_hint}结束")
-            if vm.active_job_count > 0:
-                self._hud.set_badge(f"队列 {vm.active_job_count}")
+                self._hud.set_badge("")
         elif vm.state == HUDState.BLOCKED:
             self._hud.set_state_style("blocked")
             self._hud.set_recording(False)
+            self._hud.set_icon("⚠️")
             self._hud.set_waveform([])
             self._hud.set_status("暂时无法开始录音")
             self._hud.set_hint(f"当前有 {vm.active_job_count} 个任务正在处理中，请稍后再试")
@@ -245,6 +250,7 @@ class HUDController(QObject):
         elif vm.state == HUDState.PROCESSING:
             self._hud.set_state_style("processing")
             self._hud.set_recording(False)
+            self._hud.set_icon("⏳")
             self._hud.set_waveform([])
             if vm.message:
                 self._hud.set_status(vm.message)
