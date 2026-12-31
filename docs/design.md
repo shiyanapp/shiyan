@@ -509,8 +509,9 @@ def apply(conn: sqlite3.Connection) -> None:
 
 ### 7.4 Milestone 2：核心体验
 
-* 混合热键、波形 HUD、连续录音队列和完整性能面板。
+* 混合热键（可自定义，支持右 Ctrl / 左 Ctrl / Caps Lock / F13-F20 等）、连续录音队列和完整性能面板。
 * 历史管理、清理策略、恢复入口。
+* **设置窗口**：热键选择、队列容量、录音时长上限、历史保留策略、严格离线开关；配置热重载无需重启。
 * **HUD 状态管理优化**：状态聚合（HUDController）、Success 自动恢复（~1.2s）、Blocking 持续状态与自动解除、Processing 自动流转。Customizing 编辑面板推迟到 M4/M5。
 * 详见 [docs/hud-design.md](./hud-design.md) M2 范围。
 

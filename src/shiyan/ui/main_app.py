@@ -27,7 +27,9 @@ from shiyan.core.models import (
 )
 from shiyan.pipeline.cleaner import clean
 from shiyan.platform_win.hotkey import KeyEvent, LowLevelKeyboardHook
+from shiyan.platform_win.hotkey_map import get_display_name, get_vk_code
 from shiyan.platform_win.production_injector import ProductionInjector
+from shiyan.storage.config import ConfigStore
 from shiyan.storage.history import HistoryStore
 from shiyan.storage.logging_setup import configure_logging
 from shiyan.storage.paths import AppPaths
@@ -37,7 +39,6 @@ from shiyan.ui.hud import NonActivatingHud
 from shiyan.ui.hud_controller import HUDController
 
 _VK_ESCAPE = 0x1B
-_VK_RCONTROL = 0xA3
 _OWN_MARKER = 0x53484959414E
 
 _logger = logging.getLogger(__name__)
@@ -73,6 +74,13 @@ class ShiyanApp(QObject):
             model_root / "sensevoice-small/tokens.txt",
         )
 
+        # Config
+        self._config_store = ConfigStore(self._paths.config_file)
+        self._config = self._config_store.load()
+        self._hotkey_name = self._config.hotkey
+        self._hotkey_vk = get_vk_code(self._hotkey_name)
+        self._hotkey_display = get_display_name(self._hotkey_name)
+
         # Platform
         self._inspector = WindowInspector()
         self._injector = ProductionInjector(inspector=self._inspector)
@@ -97,7 +105,7 @@ class ShiyanApp(QObject):
         self.hud = NonActivatingHud()
         self.hud.show_without_activating()
         self._hud_controller = HUDController(
-            hud=self.hud, queue=self._queue, shortcut_hint="右 Ctrl"
+            hud=self.hud, queue=self._queue, shortcut_hint=self._hotkey_display
         )
 
         self._tray = QSystemTrayIcon(self)
@@ -106,7 +114,7 @@ class ShiyanApp(QObject):
         self._history_panel: QWidget | None = None
 
         self._tray_menu = QMenu()
-        self._tray_menu.addAction("打开设置（暂不可用）", lambda: None)
+        self._tray_menu.addAction("打开设置", self._open_settings)
         self._tray_menu.addSeparator()
         self._action_copy_latest = self._tray_menu.addAction(
             "复制最近结果", self._copy_latest_result
@@ -142,7 +150,7 @@ class ShiyanApp(QObject):
         self._hud_refresh_timer.start(200)
 
         print("拾言已启动")
-        print("操作：按住右 Ctrl 录音，松开结束；Esc 取消")
+        print(f"操作：按住{self._hotkey_display}录音，松开结束；Esc 取消")
         print(f"历史数据库：{self._paths.history_file}")
 
     # ---- Event handling ----
@@ -160,7 +168,7 @@ class ShiyanApp(QObject):
         if event.vk_code == _VK_ESCAPE and event.is_keydown:
             self._handle_transition(self._machine.on_escape())
             return
-        if event.vk_code != _VK_RCONTROL:
+        if event.vk_code != self._hotkey_vk:
             if event.is_keydown and self._machine.active_session_id is not None:
                 self._handle_transition(self._machine.on_combination())
             return
@@ -453,6 +461,34 @@ class ShiyanApp(QObject):
         self._history_panel.show()
         self._history_panel.raise_()
         self._history_panel.activateWindow()
+
+    def _open_settings(self) -> None:
+        """Open the settings dialog."""
+        from shiyan.ui.settings_window import SettingsWindow
+
+        dialog = SettingsWindow(self._config, self._config_store)
+        if dialog.exec() == SettingsWindow.DialogCode.Accepted:
+            # Reload config and apply changes
+            self._config = self._config_store.load()
+            self._apply_config()
+            _logger.info("Settings applied")
+
+    def _apply_config(self) -> None:
+        """Apply configuration changes without restart."""
+        # Hotkey change requires hook restart
+        new_hotkey = self._config.hotkey
+        if new_hotkey != self._hotkey_name:
+            self._hotkey_name = new_hotkey
+            self._hotkey_vk = get_vk_code(new_hotkey)
+            self._hotkey_display = get_display_name(new_hotkey)
+            self._hud_controller._shortcut_hint = self._hotkey_display
+            _logger.info("Hotkey changed to %s", new_hotkey)
+
+        # Queue capacity
+        self._queue._max = self._config.queue_max_unfinished
+
+        # HUD refresh
+        self._hud_controller.refresh()
 
     def _refresh_tray_menu(self) -> None:
         """Update tray menu labels based on current history state."""

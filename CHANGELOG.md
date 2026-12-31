@@ -7,16 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/
 
 ## [Unreleased]
 
-### Planned
+### Planned — M3 严格离线与本地润色
 
-- LLM / Ollama 文本润色（M2）
-- 连续录音队列（M2）
-- 混合热键支持（M2）
-- 隐私控制 / 敏感应用检测（M2）
-- 自动回车（M3）
-- 选区指令模式（M3）
-- Profile 路由与词库（M3）
-- 屏幕 OCR（M4）
+- Ollama 本地润色（Stage 2）
+- 严格离线开关
+- Audio Ducking
+- 云端分级授权与敏感场景检测
+- 自动回车（M4）
+- 选区指令模式（M4）
+- Profile 路由与词库（M4）
+- 屏幕 OCR（M5）
+- 设置界面扩展（M5）
+
+## [0.2.0] - 2026-01-XX
+
+### Added — M2 核心体验
+
+- **混合热键**：Push-to-Talk（长按）与 Toggle（短按）双模式，300ms 阈值自动区分。
+- **热键自定义**：支持右 Ctrl / 左 Ctrl / Caps Lock / 左右 Alt / 左右 Shift / F13-F20，适配无右 Ctrl 的紧凑键盘。
+- **连续录音队列**：录音会话与处理队列分离，最多 3 个未完成任务，FIFO 顺序，队列满时录音前拦截并提示。
+- **HUD 状态管理**：HUDController 状态聚合，Processing 自动流转，Success 短暂反馈（1.2s）自动恢复，Blocking 持续状态与容量恢复自动解除。
+- **设置窗口**：热键选择、队列容量、录音时长上限、历史保留策略、严格离线开关；配置热重载无需重启。
+- **历史管理面板**：搜索、复制、删除、清空、按保留策略清理；底部实时 P50/P95 延迟统计。
+- **性能指标**：STT 延迟和端到端延迟记录到 SQLite，支持 P50/P95 统计。
+
+### Changed
+
+- HUD 视觉重构：彩色状态胶囊、圆形徽章、状态图标（🎙️ 录音 / 🪶 空闲 / ✓ 成功 / ⚠️ 阻塞 / ⏳ 处理中）。
+- 录音时长显示从硬编码改为 ViewModel 驱动，避免周期刷新覆盖。
+- 队列终态任务（SUCCEEDED/FAILED/NO_SPEECH）自动清理，不再占用容量。
+
+### Fixed
+
+- 修复 Timer 跨线程问题：所有 HUD 更新通过 Signal 投递到 Qt 主线程。
+- 修复 Toggle 模式 HUD 提示不显示的问题。
+- 修复录音时长被周期刷新覆盖导致始终显示 0.0s 的问题。
+- 修复队列数字只增不减的问题。
+
+## [0.1.0-alpha] - 2026-12-30
 
 ## [0.1.0-alpha] - 2026-12-30
 
