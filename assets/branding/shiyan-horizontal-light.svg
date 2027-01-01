@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 400" width="1400" height="400">
+  <defs>
+    <clipPath id="nibClipHLight">
+      <path d="M -52 146 C -88 228, -86 332, -8 514 C 76 340, 86 228, 52 146 Z" />
+    </clipPath>
+  </defs>
+
+  <!-- Classical Brush Mark (left, 320x320) -->
+  <g transform="translate(56 40) scale(0.3125)">
+    <g transform="translate(494 474) scale(0.91) rotate(45)">
+      <rect x="-24" y="-516" width="48" height="40" rx="14" fill="#D8CCB8" />
+      <rect x="-24" y="-516" width="24" height="40" rx="12" fill="#E6DCCB" />
+      <path d="M -27 -480 L 27 -480 L 42 32 L -42 32 Z" fill="#6E4F3A" />
+      <path d="M -27 -480 L -2 -480 L -2 32 L -42 32 Z" fill="#85624A" />
+      <rect x="-34" y="-318" width="68" height="14" rx="7" fill="#543B2A" />
+      <rect x="-39" y="-142" width="78" height="14" rx="7" fill="#543B2A" />
+      <rect x="-47" y="24" width="94" height="22" rx="8" fill="#B83B2A" />
+      <path d="M -45 46 L 45 46 L 56 148 L -56 148 Z" fill="#3B332E" />
+      <path d="M 0 46 L 45 46 L 56 148 L 0 148 Z" fill="#2B2521" />
+      <g clip-path="url(#nibClipHLight)">
+        <path d="M -52 146 C -88 228, -86 332, -8 514 C 76 340, 86 228, 52 146 Z" fill="#DFD4C0" />
+        <path d="M 4 146 L 68 146 L 88 520 L -8 520 C 16 345, 20 238, 4 146 Z" fill="#C7B9A1" />
+        <path d="M -78 320 Q -6 364, 78 312 L 88 525 L -88 525 Z" fill="#292522" />
+      </g>
+      <path d="M 96 284 A 136 136 0 0 1 94 456" fill="none" stroke="#B88D48" stroke-width="32" stroke-linecap="round" />
+      <path d="M 164 234 A 204 204 0 0 1 160 502" fill="none" stroke="#B83B2A" stroke-width="32" stroke-linecap="round" />
+    </g>
+  </g>
+
+  <!-- Subtle Stone Divider -->
+  <rect x="424" y="108" width="2.5" height="184" rx="1.25" fill="#D4CBC0" />
+
+  <!-- Brand Wordmark -->
+  <text x="484" y="216"
+        font-family="'Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC', serif"
+        font-size="144"
+        font-weight="700"
+        letter-spacing="16"
+        fill="#292522">拾言</text>
+
+  <text x="490" y="294"
+        font-family="'Noto Sans CJK SC', 'Segoe UI', system-ui, sans-serif"
+        font-size="44"
+        font-weight="500"
+        letter-spacing="11"
+        fill="#6E6359">Scripta</text>
+</svg>

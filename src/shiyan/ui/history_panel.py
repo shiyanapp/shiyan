@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from shiyan.core.models import JobState
 from shiyan.storage.history import HistoryStore
+from shiyan.ui.icons import app_icon
 
 _logger = logging.getLogger(__name__)
 
@@ -41,6 +42,7 @@ class HistoryPanel(QWidget):
         super().__init__(parent)
         self._history = history
         self.setWindowTitle("拾言 · 历史管理")
+        self.setWindowIcon(app_icon())
         self.setMinimumSize(720, 480)
         self.setStyleSheet("""
             QWidget { font-size: 13px; }

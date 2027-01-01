@@ -1,8 +1,6 @@
-<h1 align="center">
-  <strong style="font-size: 2em;">拾言</strong>
-</h1>
-
-<h1 align="center">Scripta</h1>
+<p align="center">
+  <img src="assets/branding/shiyan-horizontal-light.svg" alt="拾言 Scripta" width="420">
+</p>
 
 <p align="center">
   <em>Words worth keeping.</em>

@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from shiyan.platform_win.hotkey_map import list_hotkeys
 from shiyan.storage.config import Config, ConfigStore
+from shiyan.ui.icons import app_icon
 
 _logger = logging.getLogger(__name__)
 
@@ -35,6 +36,7 @@ class SettingsWindow(QDialog):
         self._config = config
         self._store = config_store
         self.setWindowTitle("拾言设置")
+        self.setWindowIcon(app_icon())
         self.setMinimumSize(480, 520)
         self.setModal(True)
         self._build_ui()

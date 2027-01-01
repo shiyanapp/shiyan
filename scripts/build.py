@@ -10,6 +10,7 @@ SRC_DIR = PROJECT_ROOT / "src"
 DIST_DIR = PROJECT_ROOT / "dist"
 BUILD_DIR = PROJECT_ROOT / "build"
 MODELS_DIR = PROJECT_ROOT / "models"
+BRANDING_DIR = PROJECT_ROOT / "assets" / "branding"
 
 
 def clean() -> None:
@@ -37,6 +38,7 @@ def build() -> None:
         "--windowed",
         "--noconfirm",
         "--clean",
+        f"--icon={BRANDING_DIR / 'shiyan.ico'}",
         # Hidden imports that PyInstaller may miss
         "--hidden-import=sherpa_onnx",
         "--hidden-import=sounddevice",
@@ -54,6 +56,7 @@ def build() -> None:
         "--hidden-import=PySide6.QtWidgets",
         # Data files
         f"--add-data={SRC_DIR / 'shiyan'};shiyan",
+        f"--add-data={BRANDING_DIR};assets/branding",
         str(entry),
     ]
 
@@ -86,14 +89,12 @@ def build() -> None:
 
     # Create a convenience batch file
     batch = dist_app / "启动拾言.bat"
-    batch.write_text(
-        "@echo off\n"
-        "cd /d \"%~dp0\"\n"
-        "start \"\" \"Shiyan.exe\"\n"
-    )
+    batch.write_text('@echo off\ncd /d "%~dp0"\nstart "" "Shiyan.exe"\n')
 
     print(f"\nBuild complete: {dist_app}")
-    print(f"Distribution size: {sum(f.stat().st_size for f in dist_app.rglob('*') if f.is_file()) / 1024 / 1024:.1f} MB")
+    print(
+        f"Distribution size: {sum(f.stat().st_size for f in dist_app.rglob('*') if f.is_file()) / 1024 / 1024:.1f} MB"
+    )
     print("\n注意：模型文件不包含在分发包中")
     print("用户需要运行 download_models.bat 或手动放置模型文件到 models/ 目录")
 

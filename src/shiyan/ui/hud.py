@@ -9,6 +9,7 @@ from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QMouseEvent, QScreen
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
+from shiyan.ui.icons import app_icon, logo_pixmap
 from shiyan.ui.waveform_widget import WaveformWidget
 
 _GWL_EXSTYLE = -20
@@ -42,6 +43,7 @@ class NonActivatingHud(QWidget):
         )
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setWindowIcon(app_icon())
         self._drag_offset: QPoint | None = None
         self._state_name = "idle"
         self._hovered = False
@@ -63,10 +65,15 @@ class NonActivatingHud(QWidget):
         top_layout.setContentsMargins(16, 0, 16, 0)
         top_layout.setSpacing(8)
 
-        self._icon_label = QLabel("🪶", self._content_row)
+        self._logo_pixmap = logo_pixmap(24)
+        self._icon_label = QLabel(self._content_row)
         self._icon_label.setObjectName("hudIcon")
         self._icon_label.setFixedWidth(24)
         self._icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        if self._logo_pixmap.isNull():
+            self._icon_label.setText("🪶")
+        else:
+            self._icon_label.setPixmap(self._logo_pixmap)
         top_layout.addWidget(self._icon_label)
 
         self._status_label = QLabel("拾言", self._content_row)
@@ -117,8 +124,12 @@ class NonActivatingHud(QWidget):
         self._status_label.setText(text)
 
     def set_icon(self, emoji: str) -> None:
-        """Set the leading icon emoji."""
-        self._icon_label.setText(emoji)
+        """Set the leading status icon; use the brand logo for the idle glyph."""
+        self._icon_label.clear()
+        if emoji == "🪶" and not self._logo_pixmap.isNull():
+            self._icon_label.setPixmap(self._logo_pixmap)
+        else:
+            self._icon_label.setText(emoji)
 
     def set_hint(self, text: str) -> None:
         self._hint_label.setText(text)

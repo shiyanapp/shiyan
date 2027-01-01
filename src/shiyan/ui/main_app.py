@@ -37,6 +37,7 @@ from shiyan.stt.base import CancellationToken
 from shiyan.stt.worker import SenseVoiceWorker
 from shiyan.ui.hud import NonActivatingHud
 from shiyan.ui.hud_controller import HUDController
+from shiyan.ui.icons import app_icon
 
 _VK_ESCAPE = 0x1B
 _OWN_MARKER = 0x53484959414E
@@ -109,7 +110,13 @@ class ShiyanApp(QObject):
         )
 
         self._tray = QSystemTrayIcon(self)
-        self._tray.setIcon(QApplication.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon))
+        icon = app_icon()
+        if not icon.isNull():
+            self._tray.setIcon(icon)
+        else:
+            self._tray.setIcon(
+                QApplication.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon)
+            )
         self._tray.setToolTip("拾言")
         self._history_panel: QWidget | None = None
 
@@ -541,6 +548,7 @@ def run_shiyan_app() -> int:
             reconfigure(encoding="utf-8")
         app = QApplication([])
         app.setApplicationName("Shiyan")
+        app.setWindowIcon(app_icon())
         app.setQuitOnLastWindowClosed(False)
         model_root = _resolve_model_root()
         shiyan = ShiyanApp(model_root=model_root)

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <clipPath id="nibClipSmall">
+      <path d="M -60 132 C -98 222, -96 336, -6 516 C 84 340, 96 222, 60 132 Z" />
+    </clipPath>
+  </defs>
+
+  <!-- Simplified small-size master (16px - 48px) in classical literati palette -->
+  <g transform="translate(496 476) scale(0.91) rotate(45)">
+    <!-- Aged Bamboo Handle -->
+    <path d="M -36 -500
+             A 36 36 0 0 1 36 -500
+             L 52 34
+             L -52 34 Z"
+          fill="#A1795D" />
+
+    <!-- Cinnabar Seal Ferrule / Collar -->
+    <rect x="-60" y="26" width="120" height="108" rx="18" fill="#C94634" />
+
+    <!-- Mixed-hair Nib with Sumi Ink Tip -->
+    <g clip-path="url(#nibClipSmall)">
+      <path d="M -60 132
+               C -98 222, -96 336, -6 516
+               C 84 340, 96 222, 60 132 Z"
+            fill="#EAE0CE" />
+      <path d="M -86 318
+               Q -4 362, 86 312
+               L 86 526
+               L -86 526 Z"
+            fill="#231F1D" />
+    </g>
+
+    <!-- Single Bold Mineral Ochre Sound Wave Arc -->
+    <path d="M 124 254
+             A 166 166 0 0 1 120 476"
+          fill="none"
+          stroke="#C89B54"
+          stroke-width="64"
+          stroke-linecap="round" />
+  </g>
+</svg>
