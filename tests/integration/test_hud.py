@@ -35,3 +35,68 @@ def test_hud_flags_and_placement(app: QApplication) -> None:
         assert screen.availableGeometry().contains(hud.frameGeometry().center())
     finally:
         hud.close()
+
+
+def test_idle_collapses_and_expands_on_hover(app: QApplication) -> None:
+    hud = NonActivatingHud()
+    try:
+        hud.set_hint("按住或双击右 Ctrl 开始说话")
+        hud.set_state_style("idle")
+        hud.show_without_activating()
+        app.processEvents()
+
+        assert hud.width() < 200
+        assert not hud._hint_label.isVisible()
+
+        left_before_hover = hud.x()
+        hud._set_hovered(True)
+        app.processEvents()
+        assert hud.x() == left_before_hover
+        assert hud.width() >= 400
+        assert hud._hint_label.isVisible()
+
+        hud._set_hovered(False)
+        app.processEvents()
+        assert hud.width() < 200
+        assert not hud._hint_label.isVisible()
+    finally:
+        hud.close()
+
+
+def test_recording_hides_duration_until_hover(app: QApplication) -> None:
+    hud = NonActivatingHud()
+    try:
+        hud.set_hint("松开右 Ctrl 结束 · Esc 取消")
+        hud.set_badge("1.2")
+        hud.set_state_style("recording")
+        hud.show_without_activating()
+        app.processEvents()
+
+        assert hud.width() == 156
+        assert not hud._hint_label.isVisible()
+        assert not hud._badge_label.isVisible()
+
+        left_before_hover = hud.x()
+        hud._set_hovered(True)
+        app.processEvents()
+        assert hud.x() == left_before_hover
+        assert hud._hint_label.isVisible()
+        assert hud._badge_label.isVisible()
+    finally:
+        hud.close()
+
+
+def test_processing_remains_expanded_without_hover(app: QApplication) -> None:
+    hud = NonActivatingHud()
+    try:
+        hud.set_hint("语音识别中...")
+        hud.set_badge("2")
+        hud.set_state_style("processing")
+        hud.show_without_activating()
+        app.processEvents()
+
+        assert hud.width() >= 400
+        assert hud._hint_label.isVisible()
+        assert hud._badge_label.isVisible()
+    finally:
+        hud.close()

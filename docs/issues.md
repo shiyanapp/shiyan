@@ -34,6 +34,9 @@
 | BUG-PERF-001 | 首次模型加载和常驻内存开销 | 已测量、待优化 | P2 | `stt/sensevoice.py`、`stt/worker.py` |
 | BUG-PRIV-001 | 历史清理、敏感应用和严格离线总开关不完整 | 未实现、M1 | P1 | `storage/recovery.py`、`context/privacy.py`（待实现） |
 | BUG-CLIP-002 | 第三方剪贴板管理器只能 best-effort 排除 | 已知限制 | P2 | `platform_win/clipboard.py` |
+| BUG-APP-001 | 多次点击 EXE 会启动多个应用实例 | 已修复 | P1 | `platform_win/single_instance.py`、`ui/main_app.py` |
+| BUG-HOTKEY-002 | 单击进入 Toggle 容易误触，导致麦克风持续工作 | 已修复 | P1 | `core/coordinator.py`、`ui/main_app.py` |
+| BUG-HUD-002 | Idle/Recording HUD 始终展开，视觉干扰偏大 | 已修复 | P2 | `ui/hud.py`、`ui/hud_controller.py` |
 
 ---
 
@@ -148,6 +151,24 @@
 - **代码**：`src/shiyan/storage/recovery.py`；后续 `src/shiyan/context/privacy.py`、`src/shiyan/storage/history.py`。
 - **验收**：敏感应用不泄露音频/文本；严格离线无云请求；用户可查看、删除和清空历史。
 
+### BUG-APP-001：多次点击 EXE 会启动多个应用实例
+
+- **复现**：反复双击打包后的 Shiyan EXE，会出现多个 HUD、托盘图标和热键监听。
+- **影响**：热键可能触发多次录音/注入；多个音频设备消费者和 SQLite 连接增加不可预期行为。
+- **预期**：同一用户会话内只允许一个主实例；第二次启动立即退出并 best-effort 唤起已有 HUD。
+- **方案**：在 Qt、数据库、worker 和全局热键初始化前获取 Windows Named Mutex；主进程异常退出由 OS 释放，worker 不继承。
+- **验收**：连续双击 EXE、开发命令与 EXE 交叉启动、异常退出后重启均无重复实例。
+- **状态**：已修复。新增 `platform_win/single_instance.py` Windows Named Mutex；3 项锁生命周期测试通过；用户已使用打包 EXE 验证连续启动只能运行一个实例。
+
+### BUG-HOTKEY-002：单击进入 Toggle 容易误触
+
+- **复现**：单击当前录音热键即进入免提 Toggle；用户可能无意识地让麦克风持续工作。
+- **预期**：单击不启动 Toggle、不留下任务；默认 300ms 内快速双击启动，启动后单击结束；PTT 行为不变。
+- **实现约束**：第一次短按形成的候选超时自动清理，自动重复 keydown 不计入双击，不拼接第一次候选音频。
+- **代码**：`src/shiyan/core/coordinator.py`、`src/shiyan/core/models.py`、`src/shiyan/ui/main_app.py`。
+- **验收**：单击/双击/长按/自动重复/Esc/Hook 断开均有确定结果；真实键盘测试通过。
+- **状态**：已修复。新增 `TAP_CANDIDATE` 状态与双击窗口；第一次候选音频取消并删除，第二次按下创建独立 Toggle 会话。17 项状态机测试及全量 200 项单元测试通过；用户已验证单击不启动、双击启动、再次单击结束和 PTT 长按行为。
+
 ---
 
 ## P2：兼容性、体验与性能
@@ -188,6 +209,15 @@
 - **现状**：设置 Win+V 历史和云同步排除标记；不能控制所有第三方管理器。
 - **代码**：`src/shiyan/platform_win/clipboard.py`、`scripts/clipboard_spike.py`。
 - **验收**：文档明确限制；敏感场景优先使用不经过剪贴板的 EM_REPLACESEL。
+
+### BUG-HUD-002：Idle/Recording HUD 始终展开，视觉干扰偏大
+
+- **现象**：空闲时完整快捷键提示、录音时秒数和结束提示始终占用 HUD 宽度。
+- **预期**：未 Hover 时 Idle 仅显示「🪶 拾言」、Recording 仅显示「🎙️ 正在录音」；Hover 展开完整提示，离开恢复。
+- **约束**：Recording 状态必须持续明确；Hover 不得抢焦点或影响录音；Processing/Blocked 保持完整信息。
+- **代码**：`src/shiyan/ui/hud.py`、`src/shiyan/ui/hud_controller.py`、`tests/integration/test_hud.py`。
+- **验收**：Idle/Recording 宽度随 Hover 正确切换；秒数仅 Hover 显示；拖拽、混合 DPI 和焦点行为不回归。
+- **状态**：已修复。Idle/Recording 紧凑宽度均为 156px，Hover 保持左边缘不动、向右展开至 420px；录音秒数和提示仅 Hover 显示，Processing/Blocked 始终完整。新增 3 项 HUD 集成测试，全量 204 项测试通过；用户已确认实际 Hover 展开/收起效果符合预期。
 
 ---
 

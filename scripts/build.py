@@ -1,4 +1,4 @@
-"""Build Shiyan M1 as a standalone Windows folder distribution."""
+"""Build Shiyan as a standalone Windows folder distribution."""
 
 import shutil
 import subprocess

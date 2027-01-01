@@ -22,6 +22,7 @@ class RecordingState(StrEnum):
     IDLE = "idle"
     RECORDING_PENDING = "recording_pending"
     RECORDING_PTT = "recording_ptt"
+    TAP_CANDIDATE = "tap_candidate"
     RECORDING_TOGGLE = "recording_toggle"
     ENDED = "ended"
     CANCELLED = "cancelled"

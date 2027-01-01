@@ -43,7 +43,8 @@ class NonActivatingHud(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self._drag_offset: QPoint | None = None
-        self._recording_visual = False
+        self._state_name = "idle"
+        self._hovered = False
 
         container = QWidget(self)
         container.setObjectName("hudContainer")
@@ -99,8 +100,9 @@ class NonActivatingHud(QWidget):
         outer = QHBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(container)
-        self.setFixedSize(360, 58)
+        self.setFixedSize(156, 58)
         self._content_row.setFixedHeight(58)
+        self.setMouseTracking(True)
 
         self._apply_state_style("idle")
         self._pulse_timer = QTimer(self)
@@ -120,20 +122,20 @@ class NonActivatingHud(QWidget):
 
     def set_hint(self, text: str) -> None:
         self._hint_label.setText(text)
-        self._hint_label.setVisible(bool(text) and not self._recording_visual)
+        self._update_presentation()
 
     def set_badge(self, text: str) -> None:
         self._badge_label.setText(text)
-        self._badge_label.setVisible(bool(text) and not self._recording_visual)
+        self._update_presentation()
 
     def set_state_style(self, state: str) -> None:
+        self._state_name = state
         self._apply_state_style(state)
+        self._update_presentation()
 
     def set_waveform(self, data: list[float]) -> None:
-        # Waveform disabled per user request; just update visibility flags
-        self._recording_visual = False
-        self._badge_label.setVisible(bool(self._badge_label.text()))
-        self._hint_label.setVisible(bool(self._hint_label.text()))
+        # Waveform is disabled; presentation is controlled by state and hover.
+        return
 
     def set_recording(self, active: bool) -> None:
         self._is_recording = active
@@ -151,7 +153,7 @@ class NonActivatingHud(QWidget):
         self._apply_windows_no_activate()
 
     def _on_pulse(self) -> None:
-        if not self._is_recording or self._recording_visual:
+        if not self._is_recording:
             return
         self._pulse_alpha += self._pulse_direction * 12
         if self._pulse_alpha >= 48:
@@ -160,6 +162,37 @@ class NonActivatingHud(QWidget):
         elif self._pulse_alpha <= 0:
             self._pulse_alpha = 0
             self._pulse_direction = 1
+
+    def _update_presentation(self) -> None:
+        """Collapse Idle/Recording unless hovered; keep alerts fully visible."""
+        compact = self._state_name in {"idle", "recording"} and not self._hovered
+        self._hint_label.setVisible(bool(self._hint_label.text()) and not compact)
+        self._badge_label.setVisible(bool(self._badge_label.text()) and not compact)
+
+        width = 156 if compact else 420
+        if width != self.width():
+            # Keep the left edge stable and expand to the right only.
+            new_x = self.x()
+            screen = self.screen()
+            if screen is not None:
+                bounds = screen.availableGeometry()
+                new_x = max(bounds.left(), min(new_x, bounds.right() - width + 1))
+            self.setFixedSize(width, 58)
+            self.move(new_x, self.y())
+
+    def _set_hovered(self, hovered: bool) -> None:
+        if self._hovered == hovered:
+            return
+        self._hovered = hovered
+        self._update_presentation()
+
+    def enterEvent(self, event: Any) -> None:
+        self._set_hovered(True)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event: Any) -> None:
+        self._set_hovered(False)
+        super().leaveEvent(event)
 
     def _apply_state_style(self, state: str) -> None:
         style = _STATE_STYLES.get(state, _STATE_STYLES["idle"])
@@ -209,8 +242,7 @@ class NonActivatingHud(QWidget):
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() is Qt.MouseButton.LeftButton:
-            self._drag_offset = event.globalPosition().toPoint() - \
-                self.frameGeometry().topLeft()
+            self._drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
             event.accept()
             return
         super().mousePressEvent(event)

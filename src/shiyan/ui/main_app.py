@@ -150,7 +150,7 @@ class ShiyanApp(QObject):
         self._hud_refresh_timer.start(200)
 
         print("拾言已启动")
-        print(f"操作：按住{self._hotkey_display}录音，松开结束；Esc 取消")
+        print(f"操作：按住{self._hotkey_display}录音，或快速双击进入免提；Esc 取消")
         print(f"历史数据库：{self._paths.history_file}")
 
     # ---- Event handling ----
@@ -197,7 +197,10 @@ class ShiyanApp(QObject):
         elif transition.command is RecordingCommand.STOP:
             self._stop_recording()
         elif transition.command is RecordingCommand.CANCEL:
-            self._cancel_recording()
+            if transition.reason == "tap_candidate":
+                self._discard_tap_recording()
+            else:
+                self._cancel_recording()
 
     # ---- Recording ----
 
@@ -256,6 +259,20 @@ class ShiyanApp(QObject):
             )
         except Exception as exc:
             _logger.warning("Cancel recording failed: %s", exc)
+
+    def _discard_tap_recording(self) -> None:
+        """Discard provisional audio from the first click of a double-click gesture."""
+        if self._active_recording is None:
+            return
+        recording = self._active_recording
+        self._active_recording = None
+        self._active_target = None
+        try:
+            artifact = recording.cancel()
+            artifact.path.unlink(missing_ok=True)
+            _logger.info("Tap candidate discarded: %s", artifact.artifact_id)
+        except Exception as exc:
+            _logger.warning("Discard tap candidate failed: %s", exc)
 
     # ---- Queue integration ----
 
@@ -509,18 +526,28 @@ def _resolve_model_root() -> Path:
 
 def run_shiyan_app() -> int:
     from shiyan.platform_win.dpi import set_per_monitor_dpi_aware
+    from shiyan.platform_win.single_instance import SingleInstanceLock
 
-    set_per_monitor_dpi_aware()
-    reconfigure = getattr(sys.stdout, "reconfigure", None)
-    if reconfigure is not None:
-        reconfigure(encoding="utf-8")
-    app = QApplication([])
-    app.setApplicationName("Shiyan")
-    app.setQuitOnLastWindowClosed(False)
-    model_root = _resolve_model_root()
-    shiyan = ShiyanApp(model_root=model_root)
-    app.aboutToQuit.connect(shiyan.shutdown)
+    # Acquire before Qt, database, worker and global hotkey initialization.
+    instance_lock = SingleInstanceLock.acquire()
+    if instance_lock is None:
+        print("拾言已在运行，本次启动已忽略。")
+        return 0
+
     try:
-        return app.exec()
+        set_per_monitor_dpi_aware()
+        reconfigure = getattr(sys.stdout, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8")
+        app = QApplication([])
+        app.setApplicationName("Shiyan")
+        app.setQuitOnLastWindowClosed(False)
+        model_root = _resolve_model_root()
+        shiyan = ShiyanApp(model_root=model_root)
+        app.aboutToQuit.connect(shiyan.shutdown)
+        try:
+            return app.exec()
+        finally:
+            shiyan.shutdown()
     finally:
-        shiyan.shutdown()
+        instance_lock.close()

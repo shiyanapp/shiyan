@@ -127,8 +127,7 @@ class HUDController(QObject):
         # Build view model with current duration if recording
         vm = self._build_view_model()
         if self._recording:
-            vm = replace(
-                vm, recording_duration_ms=self._current_vm.recording_duration_ms or 0)
+            vm = replace(vm, recording_duration_ms=self._current_vm.recording_duration_ms or 0)
         self._apply_view_model(vm)
 
     def _on_tick(self, duration_ms: int, rms_history: list[float]) -> None:
@@ -190,7 +189,11 @@ class HUDController(QObject):
                 else "ptt"
             )
         # Preserve recording duration across refreshes
-        duration_ms = self._current_vm.recording_duration_ms if self._recording and hasattr(self, '_current_vm') else None
+        duration_ms = (
+            self._current_vm.recording_duration_ms
+            if self._recording and hasattr(self, "_current_vm")
+            else None
+        )
         vm = HUDViewModel(
             state=state,
             active_job_count=stats.total,
@@ -221,7 +224,7 @@ class HUDController(QObject):
             self._hud.set_waveform([])
             self._hud.set_badge("")
             self._hud.set_status("拾言")
-            self._hud.set_hint(f"按住或点击{vm.shortcut_hint}开始说话")
+            self._hud.set_hint(f"按住或双击{vm.shortcut_hint}开始说话")
         elif vm.state == HUDState.RECORDING:
             self._hud.set_state_style("recording")
             self._hud.set_recording(True)

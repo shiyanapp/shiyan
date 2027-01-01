@@ -1,6 +1,8 @@
-# 拾言（Shiyan）技术设计文档 v3.1
+# 拾言（Shiyan）技术设计文档 v3.2
 
 > 拾言：面向 Windows 的语音输入工具。公开发布前需完成名称查重；若参考或移植 VoiceInk 源码，需遵守 GPLv3。
+
+**v3.2 变更**：打包与开发入口统一为单实例；Toggle 从单击改为快速双击，避免误触；Idle/Recording HUD 默认紧凑，仅 Hover 展开完整提示。
 
 **v3.1 变更**：增加不依赖 STT 的 AudioSource/AudioArtifact 录音测试契约；将 Scintilla 独立为 SCI_REPLACESEL 适配；补齐 Chrome、VS Code、终端和修饰键的注入能力验证，并要求输出真实应用兼容性矩阵。
 
@@ -72,25 +74,31 @@
 
 ```text
 [IDLE]
-   │ 热键 keydown：立即开麦，避免丢失句首
+   │ 热键 keydown：立即开麦，避免丢失 PTT 句首
    ▼
 [RECORDING_PENDING]
    │ 达到 300ms 仍按住                 │ <300ms 松开
    ▼                                  ▼
-[RECORDING_PTT] ─松开─> [ENDED]   [RECORDING_TOGGLE] ─再次短按─> [ENDED]
-   │                                  │
-   └──────── Esc / 组合键判定 ────────┴──> [CANCELLED] -> [IDLE]
+[RECORDING_PTT] ─松开─> [ENDED]   [TAP_CANDIDATE]
+                                        │ 300ms 内第二次 keydown
+                                        ▼
+                              [RECORDING_TOGGLE] ─再次单击─> [ENDED]
+                                        │
+                双击超时 / Esc ─────────┴──> [IDLE]（无 Job、无保留音频）
 
 [ENDED]：创建 DictationJob，录音会话立即回到 IDLE，可开始下一次录音。
 ```
 
 精确规则：
 
-* `RECORDING_PENDING` 已经开始采集音频；短按进入 Toggle 时保留此前音频。
-* Toggle 中第二次短按只结束当前会话，不创建第二个会话或 Job。
+* `RECORDING_PENDING` 为保留 PTT 句首而立即采集；第一次短按松开只形成 Toggle 候选，不进入免提、不提交 Job，并丢弃该次临时音频。
+* `TAP_CANDIDATE` 默认保留 300ms；超时自动回 IDLE，HUD 不保持录音态，不产生 DictationJob。
+* 候选窗口内第二次按下热键才进入 Toggle；Toggle 使用新的独立录音会话，不拼接第一次候选的临时音频。
+* Toggle 启动后，第三次单击只结束当前会话，不创建第二个会话或 Job。
+* 单击不再启动 Toggle，从交互上避免误触后麦克风持续工作。
 * 忽略操作系统自动重复产生的 keydown；所有分支都必须处理 keyup、钩子断开和窗口切换。
-* 组合键取消属于显式输入行为，具体是否在已有有效语音时仍丢弃，须在 M0 通过手工测试确认默认体验；MVP 采用简单热键，混合模式在 M2 实现。
-* 队列达到上限时，在创建录音会话前拒绝，并通过 HUD 和提示音明确告知，不能让用户说完后才发现未录制。
+* 组合键和 Esc 取消当前候选或录音；候选取消不产生可恢复任务。
+* 队列达到上限时，在创建正式 Toggle 会话或 PTT 会话前拒绝，并通过 HUD 和提示音明确告知，不能让用户说完后才发现未录制。
 
 ### 3.2 处理任务状态机
 
@@ -143,9 +151,10 @@ audio_path、raw_text、enhanced_text、当前状态、错误原因、各阶段�
 
 ### 4.1 混合热键与输入拦截子系统
 
-支持三种触发模式：Push-to-Talk、Toggle 和混合模式；默认热键为 `Right Ctrl`，可自定义。
+支持三种触发模式：Push-to-Talk、Toggle 和混合模式；默认热键为 `Right Ctrl`，可通过设置窗口自定义。
 
-* 混合模式遵循 §3.1 的精确时序；短按阈值默认 300ms。
+* 混合模式遵循 §3.1 的精确时序；PTT 阈值默认 300ms，Toggle 双击窗口默认 300ms。
+* 单击只形成候选，不启动 Toggle；快速双击启动 Toggle，启动后单击结束。
 * 录音期间按 Esc 取消当前录音并拦截该 Esc；已排队任务不受此操作影响。
 * `WH_KEYBOARD_LL` 在独立线程安装并运行消息循环；回调只投递事件并立即返回。投递到核心事件队列，再由 Qt 主线程消费 UI 事件。
 * 使用 `dwExtraInfo` 标记识别自身 `SendInput`，不得简单忽略所有注入事件。
@@ -475,6 +484,14 @@ def apply(conn: sqlite3.Connection) -> None:
 5. **焦点与并发输入**：覆盖处理期间用户继续输入、切换焦点、修改选区、复制新内容、目标窗口关闭和程序退出。
 6. **测试矩阵**：至少覆盖 Notepad/RichEdit、Scintilla、Chrome 普通输入框与 contenteditable、VS Code 编辑器/搜索框/终端、Windows Terminal、微信、Word，以及高权限目标、RDP、混合 DPI、修饰键状态和常见剪贴板格式。注入矩阵记录重复次数与成功率，不能只记录“支持/不支持”。
 7. **发布合规**：PyInstaller/Nuitka 使用文件夹模式；保留 PySide6/Qt 的 LGPL 声明和对应源码/重新链接所需信息，发布前完成第三方模型与代码许可证清单。
+
+### 6.5 进程生命周期与单实例
+
+* 打包 EXE、`python -m shiyan` 和安装后的 `shiyan` 命令共享同一用户级单实例标识；同一 Windows 用户会话内只允许一个主进程。
+* 在创建 `QApplication`、打开数据库、启动 STT worker 和安装全局热键之前获取 Windows Named Mutex。第二次启动检测到锁已存在时立即退出，并 best-effort 唤起已有实例的 HUD。
+* 主进程异常退出后由操作系统释放 Mutex，不依赖正常退出清理；STT worker 子进程不得持有或继承该锁。
+* 单实例不得用数据库文件锁代替：数据库锁只保护存储，不能阻止重复全局热键、HUD 和音频设备占用。
+* 验收包括连续双击 EXE、`python -m shiyan` 与 EXE 交叉启动、主进程异常退出后重启，均不会出现多个托盘图标、多个 HUD 或重复热键响应。
 
 ## 7. 技术栈与开发里程碑
 
