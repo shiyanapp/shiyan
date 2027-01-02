@@ -1,0 +1,321 @@
+下面为你整理好与 @拾言设置 (Scripta Settings) 完全对应的 QSS 样式表 和 PySide6 控件结构，直接替换现有设置窗口即可还原宣纸卡片、老竹棕主色与滑动开关效果。
+
+一、QSS 样式表（settings.qss）
+/* 窗口与区域底色 */
+QDialog#ShiyanSettingsDialog {
+    background-color: #FFF1E5;
+    color: #211A12;
+    font-family: "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+}
+
+QWidget#HeaderBar,
+QWidget#FooterBar {
+    background-color: #FFF8F4;
+}
+
+QWidget#HeaderBar {
+    border-bottom: 1px solid #D4C3BB;
+}
+
+QWidget#FooterBar {
+    border-top: 1px solid #D4C3BB;
+}
+
+/* 标题与文本层级 */
+QLabel#HeaderTitle {
+    font-family: "Noto Serif SC", "Songti SC", serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: #211A12;
+}
+
+QLabel#HeaderSub {
+    font-family: "Source Code Pro", "Consolas", monospace;
+    font-size: 12px;
+    color: #50453E;
+}
+
+QLabel#CardTitle {
+    font-size: 15px;
+    font-weight: 600;
+    color: #211A12;
+}
+
+QLabel#FieldLabel {
+    font-size: 14px;
+    font-weight: 500;
+    color: #211A12;
+}
+
+QLabel#FieldHint,
+QLabel#CardSubtitle {
+    font-size: 12px;
+    color: #50453E;
+}
+
+/* 朱砂徽章（离线模式 / 隐私优先） */
+QLabel#CinnabarBadge {
+    background-color: #FAEBDE;
+    border: 1px solid #D4C3BB;
+    border-radius: 11px;
+    padding: 2px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #AC3323;
+}
+
+/* 宣纸分组卡片 */
+QFrame#SettingsCard {
+    background-color: #FFFFFF;
+    border: 1px solid #D4C3BB;
+    border-radius: 12px;
+}
+
+QFrame#Divider {
+    background-color: #D4C3BB;
+    max-height: 1px;
+    min-height: 1px;
+}
+
+/* 下拉框与数字步进框 */
+QComboBox,
+QSpinBox {
+    background-color: #FFF8F4;
+    border: 1px solid #D4C3BB;
+    border-radius: 8px;
+    padding: 6px 12px;
+    min-height: 22px;
+    font-size: 14px;
+    color: #211A12;
+}
+
+QComboBox:focus,
+QSpinBox:focus {
+    border: 1px solid #543825;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 24px;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #FFFFFF;
+    border: 1px solid #D4C3BB;
+    border-radius: 8px;
+    selection-background-color: #FAEBDE;
+    selection-color: #211A12;
+}
+
+QSpinBox:disabled {
+    background-color: #F5E6D8;
+    color: #82746D;
+}
+
+/* 按钮体系 */
+QPushButton#BtnPrimary {
+    background-color: #543825;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 20px;
+    font-size: 14px;
+    font-weight: 500;
+}
+QPushButton#BtnPrimary:hover {
+    background-color: #6E4F3A;
+}
+
+QPushButton#BtnSecondary {
+    background-color: #FFFFFF;
+    color: #211A12;
+    border: 1px solid #D4C3BB;
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: 500;
+}
+QPushButton#BtnSecondary:hover {
+    background-color: #FFF1E5;
+}
+
+QPushButton#BtnTertiary {
+    background-color: transparent;
+    color: #50453E;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 14px;
+    font-weight: 500;
+}
+QPushButton#BtnTertiary:hover {
+    background-color: #FAEBDE;
+    color: #211A12;
+}
+二、PySide6 控件结构与滑动开关组件
+from PySide6.QtCore import Qt, QRectF, QSize
+from PySide6.QtGui import QColor, QPainter, QIcon
+from PySide6.QtWidgets import (
+    QAbstractButton, QComboBox, QDialog, QFrame, QHBoxLayout,
+    QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget,
+)
+
+
+class ToggleSwitch(QAbstractButton):
+    """老竹棕滑动开关（44×24）"""
+    def __init__(self, checked: bool = True, parent=None):
+        super().__init__(parent)
+        self.setCheckable(True)
+        self.setChecked(checked)
+        self.setFixedSize(44, 24)
+        self.setCursor(Qt.PointingHandCursor)
+
+    def sizeHint(self) -> QSize:
+        return QSize(44, 24)
+
+    def paintEvent(self, _event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        track_color = QColor("#543825") if self.isChecked() else QColor("#D4C3BB")
+        p.setPen(Qt.NoPen)
+        p.setBrush(track_color)
+        p.drawRoundedRect(QRectF(0, 0, 44, 24), 12, 12)
+
+        thumb_x = 22 if self.isChecked() else 2
+        p.setBrush(QColor("#FFFFFF"))
+        p.drawEllipse(QRectF(thumb_x, 2, 20, 20))
+
+
+def make_divider() -> QFrame:
+    line = QFrame()
+    line.setObjectName("Divider")
+    return line
+
+
+def make_card(title: str, subtitle: str) -> tuple[QFrame, QVBoxLayout]:
+    card = QFrame()
+    card.setObjectName("SettingsCard")
+    layout = QVBoxLayout(card)
+    layout.setContentsMargins(20, 16, 20, 16)
+    layout.setSpacing(14)
+
+    head = QHBoxLayout()
+    t = QLabel(title); t.setObjectName("CardTitle")
+    s = QLabel(subtitle); s.setObjectName("CardSubtitle")
+    head.addWidget(t)
+    head.addStretch()
+    head.addWidget(s)
+    layout.addLayout(head)
+    layout.addWidget(make_divider())
+    return card, layout
+
+
+def make_row(label_text: str, hint_text: str, control: QWidget) -> QHBoxLayout:
+    row = QHBoxLayout()
+    row.setSpacing(16)
+    left = QVBoxLayout()
+    left.setSpacing(2)
+    lbl = QLabel(label_text); lbl.setObjectName("FieldLabel")
+    hint = QLabel(hint_text); hint.setObjectName("FieldHint")
+    hint.setWordWrap(True)
+    left.addWidget(lbl)
+    left.addWidget(hint)
+    row.addLayout(left, 1)
+    row.addWidget(control, 0, Qt.AlignVCenter)
+    return row
+
+
+class ShiyanSettingsDialog(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("ShiyanSettingsDialog")
+        self.setWindowTitle("拾言设置")
+        self.setWindowIcon(QIcon("assets/branding/shiyan.ico"))
+        self.setMinimumWidth(680)
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+
+        # 1. 顶部标题栏
+        header = QWidget(); header.setObjectName("HeaderBar")
+        hl = QHBoxLayout(header)
+        hl.setContentsMargins(24, 14, 24, 14)
+        title = QLabel("拾言设置"); title.setObjectName("HeaderTitle")
+        sub = QLabel("Scripta"); sub.setObjectName("HeaderSub")
+        self.offline_badge = QLabel("● 离线模式")
+        self.offline_badge.setObjectName("CinnabarBadge")
+        hl.addWidget(title)
+        hl.addSpacing(8)
+        hl.addWidget(sub)
+        hl.addStretch()
+        hl.addWidget(self.offline_badge)
+        root.addWidget(header)
+
+        # 2. 主体三张分组卡片
+        body = QWidget()
+        bl = QVBoxLayout(body)
+        bl.setContentsMargins(24, 20, 24, 20)
+        bl.setSpacing(16)
+
+        # 卡片 1：录音与快捷键
+        c1, l1 = make_card("录音与快捷键", "热键触发与单次时长上限")
+        self.hotkey_combo = QComboBox()
+        self.hotkey_combo.addItems(["右 Ctrl (right_ctrl)", "左 Ctrl (left_ctrl)", "Caps Lock"])
+        self.hotkey_combo.setMinimumWidth(240)
+        l1.addLayout(make_row("录音快捷键", "部分键盘没有右 Ctrl，可选择左 Ctrl 或 Caps Lock", self.hotkey_combo))
+        l1.addWidget(make_divider())
+
+        self.duration_spin = QSpinBox()
+        self.duration_spin.setRange(10, 3600)
+        self.duration_spin.setSingleStep(30)
+        self.duration_spin.setValue(300)
+        self.duration_spin.setSuffix(" 秒")
+        l1.addLayout(make_row("单次录音上限", "达到上限后自动结束并开始转写", self.duration_spin))
+        bl.addWidget(c1)
+
+        # 卡片 2：任务调度
+        c2, l2 = make_card("任务调度", "控制并发队列深度")
+        self.tasks_spin = QSpinBox()
+        self.tasks_spin.setRange(1, 20)
+        self.tasks_spin.setValue(3)
+        self.tasks_spin.setSuffix(" 个任务")
+        l2.addLayout(make_row("最大未完成任务数", "超出上限时暂停接收新录音，避免本地内存占用过高", self.tasks_spin))
+        bl.addWidget(c2)
+
+        # 卡片 3：历史记录与隐私
+        c3, l3 = make_card("历史记录与隐私", "本地留存与网络隔离策略")
+        self.history_switch = ToggleSwitch(True)
+        l3.addLayout(make_row("启用历史记录", "在本地保存近期转写文本，便于随时回溯复制", self.history_switch))
+
+        self.retention_spin = QSpinBox()
+        self.retention_spin.setRange(0, 365)
+        self.retention_spin.setValue(1)
+        self.retention_spin.setSuffix(" 天 (0=永久)")
+        l3.addLayout(make_row("历史保留天数", "设为 0 表示永久保留，超过天数后自动清理", self.retention_spin))
+        l3.addWidget(make_divider())
+
+        self.offline_switch = ToggleSwitch(True)
+        l3.addLayout(make_row("严格离线模式", "禁用所有云端请求，语音识别与后处理完全在本地运行", self.offline_switch))
+        bl.addWidget(c3)
+        root.addWidget(body)
+
+        # 3. 底部操作栏
+        footer = QWidget(); footer.setObjectName("FooterBar")
+        fl = QHBoxLayout(footer)
+        fl.setContentsMargins(24, 14, 24, 14)
+        self.btn_reset = QPushButton("恢复默认"); self.btn_reset.setObjectName("BtnTertiary")
+        self.btn_cancel = QPushButton("取消"); self.btn_cancel.setObjectName("BtnSecondary")
+        self.btn_save = QPushButton("保存"); self.btn_save.setObjectName("BtnPrimary")
+        fl.addWidget(self.btn_reset)
+        fl.addStretch()
+        fl.addWidget(self.btn_cancel)
+        fl.addSpacing(8)
+        fl.addWidget(self.btn_save)
+        root.addWidget(footer)
+
+        # 联动信号
+        self.history_switch.toggled.connect(self.retention_spin.setEnabled)
+        self.offline_switch.toggled.connect(self.offline_badge.setVisible)
+        self.btn_cancel.clicked.connect(self.reject)
+        self.btn_save.clicked.connect(self.accept)

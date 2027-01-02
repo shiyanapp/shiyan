@@ -65,8 +65,10 @@ class Config:
     def validate(self) -> list[str]:
         """Return a list of human-readable validation errors; empty list means valid."""
         errors: list[str] = []
-        if self.audio_max_duration_seconds <= 0:
-            errors.append("audio_max_duration_seconds must be positive")
+        if not 10 <= self.audio_max_duration_seconds <= 3600:
+            errors.append("audio_max_duration_seconds must be between 10 and 3600")
+        if not 1 <= self.queue_max_unfinished <= 20:
+            errors.append("queue_max_unfinished must be between 1 and 20")
         if self.audio_sample_rate <= 0:
             errors.append("audio_sample_rate must be positive")
         if self.history_retention_days < 0:

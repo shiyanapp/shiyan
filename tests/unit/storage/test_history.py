@@ -104,6 +104,23 @@ class TestJobCrud:
             store.insert_job(job)
         store.close()
 
+    def test_disabled_writes_do_not_create_or_update_jobs(self, tmp_path: Path) -> None:
+        db = tmp_path / "history.sqlite"
+        store = HistoryStore(db)
+        store.open_and_migrate()
+        store.set_writes_enabled(False)
+        job = _make_job()
+        store.insert_job(job)
+        assert store.count_jobs() == 0
+
+        store.set_writes_enabled(True)
+        store.insert_job(job)
+        store.set_writes_enabled(False)
+        updated = job.transition(JobState.TRANSCRIBING)
+        store.update_job(updated)
+        assert store.get_job(job.job_id)["status"] == JobState.RECORDED.value
+        store.close()
+
     def test_update_job(self, tmp_path: Path) -> None:
         db = tmp_path / "history.sqlite"
         store = HistoryStore(db)

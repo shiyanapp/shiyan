@@ -78,6 +78,8 @@ class ShiyanApp(QObject):
         # Config
         self._config_store = ConfigStore(self._paths.config_file)
         self._config = self._config_store.load()
+        self._history.set_writes_enabled(self._config.history_enabled)
+        self._apply_history_retention()
         self._hotkey_name = self._config.hotkey
         self._hotkey_vk = get_vk_code(self._hotkey_name)
         self._hotkey_display = get_display_name(self._hotkey_name)
@@ -90,12 +92,13 @@ class ShiyanApp(QObject):
         self._machine = RecordingStateMachine()
         self._active_recording: AudioRecordingSession | None = None
         self._active_target: TargetSnapshot | None = None
+        self._active_max_duration_ms: int | None = None
         self._pressed_keys: set[int] = set()
         self._shutdown = False
         self._sequence = 0
 
         # Queue
-        self._queue = DictationJobQueue()
+        self._queue = DictationJobQueue(max_unfinished=self._config.queue_max_unfinished)
         self._queue.add_listener(self._on_queue_event)
         self._processor_thread = threading.Thread(
             target=self._process_loop, name="shiyan-processor", daemon=True
@@ -156,6 +159,10 @@ class ShiyanApp(QObject):
         self._hud_refresh_timer.timeout.connect(self._hud_controller.refresh)
         self._hud_refresh_timer.start(200)
 
+        self._history_retention_timer = QTimer(self)
+        self._history_retention_timer.timeout.connect(self._apply_history_retention)
+        self._history_retention_timer.start(24 * 60 * 60 * 1000)
+
         print("拾言已启动")
         print(f"操作：按住{self._hotkey_display}录音，或快速双击进入免提；Esc 取消")
         print(f"历史数据库：{self._paths.history_file}")
@@ -194,6 +201,12 @@ class ShiyanApp(QObject):
     def _update_duration(self) -> None:
         if self._active_recording is not None:
             elapsed_ms = int(self._active_recording.frame_count / 16_000 * 1000)
+            if (
+                self._active_max_duration_ms is not None
+                and elapsed_ms >= self._active_max_duration_ms
+            ):
+                self._handle_transition(self._machine.on_max_duration())
+                return
             history = self._active_recording.rms_history
             self._hud_controller.on_recording_tick(elapsed_ms, history)
 
@@ -225,6 +238,7 @@ class ShiyanApp(QObject):
                 state=RecordingState.RECORDING_PENDING,
             )
             source = NativeAudioSource()
+            self._active_max_duration_ms = int(self._config.audio_max_duration_seconds * 1000)
             self._active_recording = AudioRecordingSession(session_model, source, path)
             self._active_recording.start()
             self._active_target = target
@@ -242,6 +256,7 @@ class ShiyanApp(QObject):
         sequence = self._sequence
         self._active_recording = None
         self._active_target = None
+        self._active_max_duration_ms = None
 
         def _run() -> None:
             try:
@@ -259,6 +274,7 @@ class ShiyanApp(QObject):
         recording = self._active_recording
         self._active_recording = None
         self._active_target = None
+        self._active_max_duration_ms = None
         try:
             artifact = recording.cancel()
             _logger.info(
@@ -274,6 +290,7 @@ class ShiyanApp(QObject):
         recording = self._active_recording
         self._active_recording = None
         self._active_target = None
+        self._active_max_duration_ms = None
         try:
             artifact = recording.cancel()
             artifact.path.unlink(missing_ok=True)
@@ -431,6 +448,8 @@ class ShiyanApp(QObject):
         _logger.info("Shutting down ShiyanApp")
         self._timer.stop()
         self._duration_timer.stop()
+        self._hud_refresh_timer.stop()
+        self._history_retention_timer.stop()
         self._hook.stop()
         if self._active_recording is not None:
             try:
@@ -511,8 +530,24 @@ class ShiyanApp(QObject):
         # Queue capacity
         self._queue._max = self._config.queue_max_unfinished
 
+        # History privacy and retention
+        self._history.set_writes_enabled(self._config.history_enabled)
+        self._apply_history_retention()
+
         # HUD refresh
         self._hud_controller.refresh()
+
+    def _apply_history_retention(self) -> None:
+        """Prune terminal history rows according to the current retention policy."""
+        days = self._config.history_retention_days
+        if days <= 0:
+            return
+        try:
+            removed = self._history.prune_old_jobs(days)
+            if removed:
+                _logger.info("Pruned %s history rows older than %s days", removed, days)
+        except Exception:
+            _logger.exception("History retention cleanup failed")
 
     def _refresh_tray_menu(self) -> None:
         """Update tray menu labels based on current history state."""

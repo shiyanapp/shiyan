@@ -8,6 +8,9 @@ import pytest
 
 from shiyan import __version__
 from shiyan.app import main
+from shiyan.core.coordinator import RecordingStateMachine
+from shiyan.storage.config import Config
+from shiyan.ui.main_app import ShiyanApp
 
 
 def test_smoke_has_no_side_effects(
@@ -69,3 +72,49 @@ def test_module_entry_point(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
     assert f"Shiyan {__version__}" in result.stdout
     assert not data_dir.exists()
+
+
+def test_duration_limit_transitions_to_stop() -> None:
+    class Recording:
+        frame_count = 16_000
+        rms_history: list[float] = []
+
+    class Dummy:
+        _active_recording = Recording()
+        _active_max_duration_ms = 1_000
+        _machine = RecordingStateMachine()
+
+        def __init__(self) -> None:
+            self.transitions = []
+            self._machine.on_key_down()
+
+        def _handle_transition(self, transition: object) -> None:
+            self.transitions.append(transition)
+
+    dummy = Dummy()
+    ShiyanApp._update_duration(dummy)  # type: ignore[arg-type]
+    assert len(dummy.transitions) == 1
+    assert dummy.transitions[0].reason == "max_duration"
+
+
+def test_history_retention_uses_configured_days() -> None:
+    class History:
+        def __init__(self) -> None:
+            self.days: int | None = None
+
+        def prune_old_jobs(self, days: int) -> int:
+            self.days = days
+            return 0
+
+    class Dummy:
+        _config = Config(history_retention_days=30)
+        _history = History()
+
+    dummy = Dummy()
+    ShiyanApp._apply_history_retention(dummy)  # type: ignore[arg-type]
+    assert dummy._history.days == 30
+
+    dummy._config = Config(history_retention_days=0)
+    dummy._history.days = None
+    ShiyanApp._apply_history_retention(dummy)  # type: ignore[arg-type]
+    assert dummy._history.days is None

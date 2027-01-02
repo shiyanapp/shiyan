@@ -19,7 +19,7 @@ class TestConfigDefaults:
 
     def test_validation_catches_invalid_values(self) -> None:
         cfg = Config(audio_max_duration_seconds=0)
-        assert any("positive" in e for e in cfg.validate())
+        assert any("between 10 and 3600" in e for e in cfg.validate())
 
         cfg = Config(history_retention_days=-1)
         assert any("negative" in e for e in cfg.validate())

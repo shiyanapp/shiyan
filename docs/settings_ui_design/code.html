@@ -1,0 +1,423 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>拾言设置 — Scripta</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#543825',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#6E4F3A',
+        'light-on-primary-container': '#EDC3A8',
+        'light-secondary': '#AC3323',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FE6E58',
+        'light-on-secondary-container': '#6D0300',
+        'light-tertiary': '#563900',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#724F0E',
+        'light-on-tertiary-container': '#F4C378',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FFF8F4',
+        'light-on-background': '#211A12',
+        'light-surface': '#FFF8F4',
+        'light-surface-dim': '#E6D8CA',
+        'light-surface-bright': '#FFF8F4',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFF1E5',
+        'light-surface-container': '#FAEBDE',
+        'light-surface-container-high': '#F5E6D8',
+        'light-surface-container-highest': '#EFE0D3',
+        'light-on-surface': '#211A12',
+        'light-surface-variant': '#F0DFD6',
+        'light-on-surface-variant': '#50453E',
+        'light-outline': '#82746D',
+        'light-outline-variant': '#D4C3BB',
+        'light-inverse-surface': '#372F26',
+        'light-inverse-on-surface': '#FDEEE0',
+        'light-inverse-primary': '#E8BEA4',
+        'dark-primary': '#E8BEA4',
+        'dark-on-primary': '#442A18',
+        'dark-primary-container': '#6E4F3A',
+        'dark-on-primary-container': '#EDC3A8',
+        'dark-secondary': '#FFB4A7',
+        'dark-on-secondary': '#680300',
+        'dark-secondary-container': '#8B1A0D',
+        'dark-on-secondary-container': '#FF9A89',
+        'dark-tertiary': '#EFBF74',
+        'dark-on-tertiary': '#432C00',
+        'dark-tertiary-container': '#724F0E',
+        'dark-on-tertiary-container': '#F4C378',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#19120A',
+        'dark-on-background': '#EFE0D3',
+        'dark-surface': '#19120A',
+        'dark-surface-dim': '#19120A',
+        'dark-surface-bright': '#40382E',
+        'dark-surface-container-lowest': '#130D06',
+        'dark-surface-container-low': '#211A12',
+        'dark-surface-container': '#261E16',
+        'dark-surface-container-high': '#312920',
+        'dark-surface-container-highest': '#3C332A',
+        'dark-on-surface': '#EFE0D3',
+        'dark-surface-variant': '#50453E',
+        'dark-on-surface-variant': '#D4C3BB',
+        'dark-outline': '#9C8E86',
+        'dark-outline-variant': '#50453E',
+        'dark-inverse-surface': '#EFE0D3',
+        'dark-inverse-on-surface': '#372F26',
+        'dark-inverse-primary': '#785842',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Noto Serif SC"', 'sans-serif'],
+        'title': ['"Noto Sans SC"', 'sans-serif'],
+        'body': ['"Noto Sans SC"', 'sans-serif'],
+        'label': ['"Noto Sans SC"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['20px', { lineHeight: '28px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="min-h-[1024px] bg-light-surface-dim text-light-on-surface font-body flex items-center justify-center p-gutter-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Desktop Settings Window Container -->
+  <div class="w-full max-w-3xl rounded-lg bg-light-surface border border-light-outline-variant shadow-xl overflow-hidden flex flex-col">
+
+    <!-- Window Title Bar -->
+    <header class="flex items-center justify-between px-gutter-lg py-gutter-md bg-light-surface-container-low border-b border-light-outline-variant">
+      <div class="flex items-center gap-gutter-sm">
+        <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDI0IDEwMjQiIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiPgogIDxkZWZzPgogICAgPGNsaXBQYXRoIGlkPSJuaWJDbGlwU21hbGwiPgogICAgICA8cGF0aCBkPSJNIC02MCAxMzIgQyAtOTggMjIyLCAtOTYgMzM2LCAtNiA1MTYgQyA4NCAzNDAsIDk2IDIyMiwgNjAgMTMyIFoiIC8+CiAgICA8L2NsaXBQYXRoPgogIDwvZGVmcz4KCiAgPCEtLSBTaW1wbGlmaWVkIHNtYWxsLXNpemUgbWFzdGVyICgxNnB4IC0gNDhweCkgaW4gY2xhc3NpY2FsIGxpdGVyYXRpIHBhbGV0dGUgLS0+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNDk2IDQ3Nikgc2NhbGUoMC45MSkgcm90YXRlKDQ1KSI+CiAgICA8IS0tIEFnZWQgQmFtYm9vIEhhbmRsZSAtLT4KICAgIDxwYXRoIGQ9Ik0gLTM2IC01MDAKICAgICAgICAgICAgIEEgMzYgMzYgMCAwIDEgMzYgLTUwMAogICAgICAgICAgICAgTCA1MiAzNAogICAgICAgICAgICAgTCAtNTIgMzQgWiIKICAgICAgICAgIGZpbGw9IiM3QTU4NDAiIC8+CgogICAgPCEtLSBDaW5uYWJhciBTZWFsIEZlcnJ1bGUgLyBDb2xsYXIgLS0+CiAgICA8cmVjdCB4PSItNjAiIHk9IjI2IiB3aWR0aD0iMTIwIiBoZWlnaHQ9IjEwOCIgcng9IjE4IiBmaWxsPSIjQjgzQjJBIiAvPgoKICAgIDwhLS0gTWl4ZWQtaGFpciBOaWIgd2l0aCBTdW1pIEluayBUaXAgLS0+CiAgICA8ZyBjbGlwLXBhdGg9InVybCgjbmliQ2xpcFNtYWxsKSI+CiAgICAgIDxwYXRoIGQ9Ik0gLTYwIDEzMgogICAgICAgICAgICAgICBDIC05OCAyMjIsIC05NiAzMzYsIC02IDUxNgogICAgICAgICAgICAgICBDIDg0IDM0MCwgOTYgMjIyLCA2MCAxMzIgWiIKICAgICAgICAgICAgZmlsbD0iI0UyRDdDMyIgLz4KICAgICAgPHBhdGggZD0iTSAtODYgMzE4CiAgICAgICAgICAgICAgIFEgLTQgMzYyLCA4NiAzMTIKICAgICAgICAgICAgICAgTCA4NiA1MjYKICAgICAgICAgICAgICAgTCAtODYgNTI2IFoiCiAgICAgICAgICAgIGZpbGw9IiMyOTI1MjIiIC8+CiAgICA8L2c+CgogICAgPCEtLSBTaW5nbGUgQm9sZCBNaW5lcmFsIE9jaHJlIFNvdW5kIFdhdmUgQXJjIC0tPgogICAgPHBhdGggZD0iTSAxMjQgMjU0CiAgICAgICAgICAgICBBIDE2NiAxNjYgMCAwIDEgMTIwIDQ3NiIKICAgICAgICAgIGZpbGw9Im5vbmUiCiAgICAgICAgICBzdHJva2U9IiNDNDk2NEEiCiAgICAgICAgICBzdHJva2Utd2lkdGg9IjY0IgogICAgICAgICAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiAvPgogIDwvZz4KPC9zdmc+Cg==" alt="拾言图标" class="w-7 h-7 shrink-0">
+        <div class="flex items-baseline gap-gutter-sm">
+          <h1 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">拾言设置</h1>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">Scripta</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm">
+        <span id="offline-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-surface-container border border-light-outline-variant text-label-sm text-light-secondary" data-design-text-token="label-sm">
+          <span class="w-1.5 h-1.5 rounded-full bg-light-secondary"></span>
+          <span>离线模式</span>
+        </span>
+        <!-- COMPONENT: button-icon -->
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="关闭设置窗口" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-md">close</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Settings Content -->
+    <main class="p-gutter-lg bg-light-surface-container-low flex flex-col gap-gutter-md">
+
+      <!-- Group 1: 录音与热键 -->
+      <!-- COMPONENT: card-outlined -->
+      <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="w-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-5 flex flex-col gap-4">
+        <header class="flex items-center justify-between border-b border-light-outline-variant pb-3">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">mic</span>
+            <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">录音与快捷键</h2>
+          </div>
+          <span class="text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">热键触发与单次时长上限</span>
+        </header>
+
+        <!-- Row: 录音快捷键 -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-start">
+          <div class="md:col-span-5 flex flex-col gap-gutter-xs">
+            <label for="hotkey-select" class="text-label-lg text-light-on-surface" data-design-text-token="label-lg">录音快捷键</label>
+            <p class="text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">部分键盘没有右 Ctrl，可选择左 Ctrl 或 Caps Lock</p>
+          </div>
+          <div class="md:col-span-7">
+            <!-- COMPONENT: select-native -->
+            <div data-component-id="select-native" data-component-type="select" data-component-variant="native" class="w-full">
+              <select id="hotkey-select" class="w-full rounded bg-light-surface text-body-md text-light-on-surface border border-light-outline-variant px-3 py-2 focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+                <option value="right_ctrl" selected>右 Ctrl (right_ctrl)</option>
+                <option value="left_ctrl">左 Ctrl (left_ctrl)</option>
+                <option value="caps_lock">Caps Lock</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-light-outline-variant"></div>
+
+        <!-- Row: 单次录音上限 -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-center">
+          <div class="md:col-span-5 flex flex-col gap-gutter-xs">
+            <label for="max-duration-input" class="text-label-lg text-light-on-surface" data-design-text-token="label-lg">单次录音上限</label>
+            <p class="text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">达到上限后自动结束并开始转写</p>
+          </div>
+          <div class="md:col-span-7 flex items-center justify-end">
+            <div class="inline-flex items-center rounded border border-light-outline-variant bg-light-surface overflow-hidden">
+              <button type="button" data-step-target="max-duration-input" data-step="-30" aria-label="减少单次录音上限" class="px-3 py-2 text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md">remove</span>
+              </button>
+              <input id="max-duration-input" type="number" min="10" max="3600" value="300" class="w-20 text-center bg-transparent border-0 text-body-md font-mono text-light-on-surface tabular-nums focus:ring-0 py-2">
+              <span class="pr-3 text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">秒</span>
+              <button type="button" data-step-target="max-duration-input" data-step="30" aria-label="增加单次录音上限" class="px-3 py-2 text-light-on-surface-variant border-l border-light-outline-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md">add</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Group 2: 任务与队列 -->
+      <!-- COMPONENT: card-outlined -->
+      <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="w-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-5 flex flex-col gap-4">
+        <header class="flex items-center justify-between border-b border-light-outline-variant pb-3">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">stacks</span>
+            <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">任务调度</h2>
+          </div>
+          <span class="text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">控制并发队列深度</span>
+        </header>
+
+        <!-- Row: 最大未完成任务数 -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-center">
+          <div class="md:col-span-7 flex flex-col gap-gutter-xs">
+            <label for="max-tasks-input" class="text-label-lg text-light-on-surface" data-design-text-token="label-lg">最大未完成任务数</label>
+            <p class="text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">超出上限时暂停接收新录音，避免本地内存占用过高</p>
+          </div>
+          <div class="md:col-span-5 flex items-center justify-end">
+            <div class="inline-flex items-center rounded border border-light-outline-variant bg-light-surface overflow-hidden">
+              <button type="button" data-step-target="max-tasks-input" data-step="-1" aria-label="减少最大未完成任务数" class="px-3 py-2 text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md">remove</span>
+              </button>
+              <input id="max-tasks-input" type="number" min="1" max="20" value="3" class="w-14 text-center bg-transparent border-0 text-body-md font-mono text-light-on-surface tabular-nums focus:ring-0 py-2">
+              <span class="pr-3 text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">个任务</span>
+              <button type="button" data-step-target="max-tasks-input" data-step="1" aria-label="增加最大未完成任务数" class="px-3 py-2 text-light-on-surface-variant border-l border-light-outline-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md">add</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Group 3: 历史记录与隐私 -->
+      <!-- COMPONENT: card-outlined -->
+      <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="w-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-5 flex flex-col gap-4">
+        <header class="flex items-center justify-between border-b border-light-outline-variant pb-3">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">shield_lock</span>
+            <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">历史记录与隐私</h2>
+          </div>
+          <span class="text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">本地留存与网络隔离策略</span>
+        </header>
+
+        <!-- Row: 启用历史记录 -->
+        <!-- COMPONENT: toggle-description -->
+        <div data-component-id="toggle-description" data-component-type="toggle" data-component-variant="with-description" class="w-full flex items-center justify-between gap-4">
+          <div class="flex flex-col gap-0.5">
+            <span class="text-label-lg text-light-on-surface" data-design-text-token="label-lg">启用历史记录</span>
+            <span class="text-body-sm text-light-on-surface-variant" id="toggle-history-desc" data-design-text-token="body-sm">在本地保存近期转写文本，便于随时回溯复制</span>
+          </div>
+          <button id="toggle-history" type="button" role="switch" aria-checked="true" aria-describedby="toggle-history-desc" class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-light-primary p-0.5 transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2">
+            <span class="toggle-thumb inline-block h-5 w-5 translate-x-5 rounded-full bg-light-on-primary shadow transition-transform duration-state-change ease-state-change"></span>
+          </button>
+        </div>
+
+        <!-- Row: 历史保留天数 -->
+        <div id="retention-row" class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-center pl-gutter-md border-l-2 border-light-outline-variant transition-opacity duration-state-change">
+          <div class="md:col-span-7 flex flex-col gap-gutter-xs">
+            <label for="retention-input" class="text-label-lg text-light-on-surface" data-design-text-token="label-lg">历史保留天数</label>
+            <p class="text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">设为 0 表示永久保留，超过天数后自动清理</p>
+          </div>
+          <div class="md:col-span-5 flex items-center justify-end">
+            <div class="inline-flex items-center rounded border border-light-outline-variant bg-light-surface overflow-hidden">
+              <button type="button" data-step-target="retention-input" data-step="-1" aria-label="减少历史保留天数" class="px-3 py-2 text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md">remove</span>
+              </button>
+              <input id="retention-input" type="number" min="0" max="365" value="1" class="w-14 text-center bg-transparent border-0 text-body-md font-mono text-light-on-surface tabular-nums focus:ring-0 py-2">
+              <span class="pr-3 text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">天 (0=永久)</span>
+              <button type="button" data-step-target="retention-input" data-step="1" aria-label="增加历史保留天数" class="px-3 py-2 text-light-on-surface-variant border-l border-light-outline-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md">add</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-light-outline-variant"></div>
+
+        <!-- Row: 严格离线模式 -->
+        <!-- COMPONENT: toggle-description -->
+        <div data-component-id="toggle-description" data-component-type="toggle" data-component-variant="with-description" class="w-full flex items-center justify-between gap-4">
+          <div class="flex flex-col gap-0.5">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="text-label-lg text-light-on-surface" data-design-text-token="label-lg">严格离线模式</span>
+              <span class="px-2 py-0.5 rounded-full bg-light-surface-container text-label-sm text-light-secondary border border-light-outline-variant" data-design-text-token="label-sm">隐私优先</span>
+            </div>
+            <span class="text-body-sm text-light-on-surface-variant" id="toggle-offline-desc" data-design-text-token="body-sm">禁用所有云端请求，语音识别与后处理完全在本地运行</span>
+          </div>
+          <button id="toggle-offline" type="button" role="switch" aria-checked="true" aria-describedby="toggle-offline-desc" class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-light-primary p-0.5 transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2">
+            <span class="toggle-thumb inline-block h-5 w-5 translate-x-5 rounded-full bg-light-on-primary shadow transition-transform duration-state-change ease-state-change"></span>
+          </button>
+        </div>
+      </article>
+    </main>
+
+    <!-- Footer Action Bar -->
+    <footer class="flex items-center justify-between px-gutter-lg py-gutter-md bg-light-surface border-t border-light-outline-variant">
+      <!-- COMPONENT: button-with-icon -->
+      <button id="btn-reset" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-2 px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">restart_alt</span>
+        <span class="text-label-lg" data-design-text-token="label-lg">恢复默认</span>
+      </button>
+
+      <div class="flex items-center gap-gutter-sm">
+        <span id="save-toast" hidden class="text-body-sm text-light-primary mr-2" data-design-text-token="body-sm">设置已保存</span>
+        <!-- COMPONENT: button-secondary -->
+        <button id="btn-cancel" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center px-4 py-2 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change">
+          <span class="text-label-lg" data-design-text-token="label-lg">取消</span>
+        </button>
+
+        <!-- COMPONENT: button-primary -->
+        <button id="btn-save" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center px-5 py-2 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change">
+          <span class="text-label-lg" data-design-text-token="label-lg">保存</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      function setSwitchState(btn, checked) {
+        btn.setAttribute('aria-checked', checked ? 'true' : 'false');
+        var thumb = btn.querySelector('.toggle-thumb');
+        if (checked) {
+          btn.classList.remove('bg-light-outline-variant');
+          btn.classList.add('bg-light-primary');
+          thumb.classList.remove('translate-x-0');
+          thumb.classList.add('translate-x-5');
+        } else {
+          btn.classList.remove('bg-light-primary');
+          btn.classList.add('bg-light-outline-variant');
+          thumb.classList.remove('translate-x-5');
+          thumb.classList.add('translate-x-0');
+        }
+      }
+
+      var toggleHistory = document.getElementById('toggle-history');
+      var retentionRow = document.getElementById('retention-row');
+      var retentionInput = document.getElementById('retention-input');
+
+      toggleHistory.addEventListener('click', function () {
+        var next = toggleHistory.getAttribute('aria-checked') !== 'true';
+        setSwitchState(toggleHistory, next);
+        retentionInput.disabled = !next;
+        retentionRow.style.opacity = next ? '1' : '0.45';
+      });
+
+      var toggleOffline = document.getElementById('toggle-offline');
+      var offlinePill = document.getElementById('offline-pill');
+      toggleOffline.addEventListener('click', function () {
+        var next = toggleOffline.getAttribute('aria-checked') !== 'true';
+        setSwitchState(toggleOffline, next);
+        offlinePill.hidden = !next;
+      });
+
+      document.querySelectorAll('[data-step-target]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var input = document.getElementById(btn.getAttribute('data-step-target'));
+          if (!input || input.disabled) return;
+          var step = parseInt(btn.getAttribute('data-step'), 10);
+          var min = parseInt(input.min || '0', 10);
+          var max = parseInt(input.max || '9999', 10);
+          var current = parseInt(input.value || '0', 10);
+          var nextVal = Math.min(max, Math.max(min, current + step));
+          input.value = String(nextVal);
+        });
+      });
+
+      document.getElementById('btn-reset').addEventListener('click', function () {
+        document.getElementById('hotkey-select').value = 'right_ctrl';
+        document.getElementById('max-duration-input').value = '300';
+        document.getElementById('max-tasks-input').value = '3';
+        document.getElementById('retention-input').value = '1';
+        retentionInput.disabled = false;
+        retentionRow.style.opacity = '1';
+        setSwitchState(toggleHistory, true);
+        setSwitchState(toggleOffline, true);
+        offlinePill.hidden = false;
+      });
+
+      document.getElementById('btn-save').addEventListener('click', function () {
+        var toast = document.getElementById('save-toast');
+        toast.hidden = false;
+        setTimeout(function () { toast.hidden = true; }, 2000);
+      });
+    })();
+  </script>
+
+
+</body></html>

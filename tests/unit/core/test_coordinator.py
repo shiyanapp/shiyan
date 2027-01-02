@@ -216,6 +216,43 @@ def test_long_press_during_toggle_does_not_stop() -> None:
     assert machine.state is RecordingState.RECORDING_TOGGLE
 
 
+def test_max_duration_finishes_ptt() -> None:
+    clock = FakeClock()
+    machine = RecordingStateMachine(clock=clock)
+    started = machine.on_key_down()
+    clock.advance(0.4)
+    machine.on_tick()
+
+    finished = machine.on_max_duration()
+
+    assert finished.command is RecordingCommand.STOP
+    assert finished.reason == "max_duration"
+    assert finished.session_id == started.session_id
+    assert machine.state is RecordingState.IDLE
+
+
+def test_max_duration_finishes_toggle_without_another_click() -> None:
+    clock = FakeClock()
+    machine = RecordingStateMachine(clock=clock)
+    _started, _candidate, toggled = _double_click(machine, clock)
+    machine.on_key_up()
+
+    finished = machine.on_max_duration()
+
+    assert finished.command is RecordingCommand.STOP
+    assert finished.reason == "max_duration"
+    assert finished.session_id == toggled.session_id
+    assert machine.state is RecordingState.IDLE
+
+
+def test_max_duration_is_noop_for_candidate_and_idle() -> None:
+    clock = FakeClock()
+    machine = RecordingStateMachine(clock=clock)
+    assert machine.on_max_duration().command is RecordingCommand.NONE
+    _first_tap(machine, clock)
+    assert machine.on_max_duration().command is RecordingCommand.NONE
+
+
 def test_thresholds_must_be_positive() -> None:
     with pytest.raises(ValueError, match="positive"):
         RecordingStateMachine(threshold_seconds=0)

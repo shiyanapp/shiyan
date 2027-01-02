@@ -186,6 +186,16 @@ class RecordingStateMachine:
 
         return self._unchanged()
 
+    def on_max_duration(self) -> RecordingTransition:
+        """Finish the active session when the configured duration limit is reached."""
+        if self._state not in {
+            RecordingState.RECORDING_PENDING,
+            RecordingState.RECORDING_PTT,
+            RecordingState.RECORDING_TOGGLE,
+        }:
+            return self._unchanged()
+        return self._finish(RecordingCommand.STOP, reason="max_duration")
+
     def on_escape(self) -> RecordingTransition:
         return self._cancel("escape")
 

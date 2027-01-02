@@ -30,10 +30,16 @@ class HistoryStore:
         self._lock = threading.Lock()
         self._connection: sqlite3.Connection | None = None
         self._schema_version = 0
+        self._writes_enabled = True
 
     @property
     def schema_version(self) -> int:
         return self._schema_version
+
+    def set_writes_enabled(self, enabled: bool) -> None:
+        """Enable or disable new transcription writes without hiding old history."""
+        with self._lock:
+            self._writes_enabled = enabled
 
     def open_and_migrate(self) -> None:
         """Open the database, run pending migrations, enable WAL."""
@@ -62,9 +68,11 @@ class HistoryStore:
                 _logger.info("History store closed")
 
     def insert_job(self, job: DictationJob) -> None:
-        """Insert a new DictationJob; fails if id already exists."""
+        """Insert a new DictationJob when history writes are enabled."""
         self._require_connection()
         with self._lock:
+            if not self._writes_enabled:
+                return
             self._connection.execute(
                 """
                 INSERT INTO transcriptions (
@@ -79,9 +87,11 @@ class HistoryStore:
             self._connection.commit()
 
     def update_job(self, job: DictationJob) -> None:
-        """Update an existing job by id."""
+        """Update an existing job by id when history writes are enabled."""
         self._require_connection()
         with self._lock:
+            if not self._writes_enabled:
+                return
             self._connection.execute(
                 """
                 UPDATE transcriptions SET
