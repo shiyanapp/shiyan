@@ -1,19 +1,16 @@
 """Tests for HUDController state aggregation and transitions."""
 
-import pytest
-
-from shiyan.core.coordinator import RecordingCommand, RecordingStateMachine
+from shiyan.core.coordinator import RecordingStateMachine
 from shiyan.core.job_queue import DictationJobQueue
 from shiyan.core.models import (
     ContextSnapshot,
     DictationJob,
     JobState,
     ProfileSnapshot,
-    RecordingState,
     TargetSnapshot,
     utc_now,
 )
-from shiyan.ui.hud_controller import HUDController, HUDState, HUDViewModel
+from shiyan.ui.hud_controller import HUDController, HUDState
 
 
 def _make_job(seq: int, state: JobState = JobState.RECORDED) -> DictationJob:
@@ -119,7 +116,7 @@ class TestViewModel:
         queue = DictationJobQueue()
         ctrl = HUDController(hud=hud, queue=queue, shortcut_hint="右 Ctrl")  # type: ignore[arg-type]
         ctrl.refresh()
-        assert hud.status == "拾言"
+        assert hud.status == ""
         assert "右 Ctrl" in hud.hint
         assert hud.badge == ""
         assert hud.recording is False
@@ -133,8 +130,8 @@ class TestViewModel:
         ctrl.on_recording_transition(transition)
         ctrl.on_recording_tick(1500, [0.1, 0.2, 0.3])
         assert hud.recording is True
-        assert hud.waveform == []  # waveform disabled
-        assert hud.status == "正在录音"
+        assert hud.waveform == []  # animation is state-driven
+        assert hud.status == "聆听中"
         assert "右 Ctrl" in hud.hint
 
     def test_processing_view_model(self) -> None:

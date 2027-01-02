@@ -1,15 +1,21 @@
-"""Non-activating frameless HUD for recording feedback."""
+"""Non-activating paper-style HUD for recording feedback."""
 
 import ctypes
 import sys
 from ctypes import wintypes
 from typing import Any
 
-from PySide6.QtCore import QPoint, Qt, QTimer
-from PySide6.QtGui import QGuiApplication, QMouseEvent, QScreen
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QMouseEvent, QPainter, QScreen
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QVBoxLayout,
+    QWidget,
+)
 
-from shiyan.ui.icons import app_icon, logo_pixmap
+from shiyan.ui.icons import SvgLogoWidget, app_icon
 from shiyan.ui.waveform_widget import WaveformWidget
 
 _GWL_EXSTYLE = -20
@@ -17,21 +23,58 @@ _WS_EX_NOACTIVATE = 0x08000000
 _WM_MOUSEACTIVATE = 0x0021
 _MA_NOACTIVATE = 3
 
-# Recording deliberately shares the neutral HUD surface. State is communicated
-# through content, not by recolouring the entire floating window.
+# Visual capsule is 44px; the transparent outer window reserves shadow margins.
+_CAPSULE_HEIGHT = 44
+_SHADOW_MARGIN = 12
+
 _STATE_STYLES = {
-    "idle": "background-color: rgba(35, 42, 51, 245);",
-    "recording": "background-color: rgba(35, 42, 51, 245);",
-    "processing": "background-color: rgba(52, 152, 219, 220);",
-    "blocked": "background-color: rgba(243, 156, 18, 220);",
-    "customizing": "background-color: rgba(155, 89, 182, 220);",
-    "success": "background-color: rgba(39, 174, 96, 220);",
-    "error": "background-color: rgba(231, 76, 60, 220);",
+    "idle": (
+        "rgba(250, 246, 238, 235)",
+        "rgba(138, 101, 75, 66)",
+        "#6e6359",
+        "#6e6359",
+    ),
+    "recording": (
+        "rgba(250, 246, 238, 235)",
+        "rgba(138, 101, 75, 66)",
+        "#6e6359",
+        "#6e6359",
+    ),
+    "processing": (
+        "rgba(250, 246, 238, 235)",
+        "rgba(138, 101, 75, 66)",
+        "#526b7a",
+        "#6e6359",
+    ),
+    "blocked": (
+        "rgba(250, 241, 220, 240)",
+        "rgba(184, 141, 72, 110)",
+        "#8a5a12",
+        "#806c50",
+    ),
+    "customizing": (
+        "rgba(246, 240, 248, 240)",
+        "rgba(155, 89, 182, 90)",
+        "#765187",
+        "#6e6359",
+    ),
+    "success": (
+        "rgba(239, 247, 235, 240)",
+        "rgba(46, 125, 69, 90)",
+        "#2e7d45",
+        "#5c705e",
+    ),
+    "error": (
+        "rgba(250, 236, 231, 240)",
+        "rgba(184, 59, 42, 90)",
+        "#b83b2a",
+        "#80655e",
+    ),
 }
 
 
 class NonActivatingHud(QWidget):
-    """A small always-on-top HUD that must not take keyboard focus."""
+    """A compact, non-activating HUD with a frosted-paper visual style."""
 
     def __init__(self) -> None:
         super().__init__(
@@ -47,89 +90,101 @@ class NonActivatingHud(QWidget):
         self._drag_offset: QPoint | None = None
         self._state_name = "idle"
         self._hovered = False
+        self._content_width = 0
 
         container = QWidget(self)
         container.setObjectName("hudContainer")
         self._container = container
-        container.setStyleSheet("""
-            #hudContainer { background: rgba(35, 42, 51, 245); border: 1px solid rgba(255,255,255,18); border-radius: 18px; }
-            QLabel { background: transparent; }
-            QLabel#hudIcon { color: #ffffff; font-size: 18px; padding: 0; }
-            QLabel#hudStatus { color: #ffffff; font-size: 17px; font-weight: 650; padding: 0; }
-            QLabel#hudHint { color: rgba(255,255,255,190); font-size: 13px; padding: 0; }
-            QLabel#hudBadge { color: #ffffff; font-size: 11px; padding: 0; background: rgba(255,255,255,50); border-radius: 16px; }
-        """)
 
-        self._content_row = QWidget(container)
-        top_layout = QHBoxLayout(self._content_row)
-        top_layout.setContentsMargins(16, 0, 16, 0)
-        top_layout.setSpacing(8)
+        top_layout = QHBoxLayout(container)
+        top_layout.setContentsMargins(12, 0, 16, 0)
+        top_layout.setSpacing(10)
+        self._top_layout = top_layout
 
-        self._logo_pixmap = logo_pixmap(24)
-        self._icon_label = QLabel(self._content_row)
+        self._svg_logo = SvgLogoWidget(24, container)
+        top_layout.addWidget(self._svg_logo)
+
+        self._icon_label = QLabel(container)
         self._icon_label.setObjectName("hudIcon")
         self._icon_label.setFixedWidth(24)
         self._icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        if self._logo_pixmap.isNull():
-            self._icon_label.setText("🪶")
-        else:
-            self._icon_label.setPixmap(self._logo_pixmap)
+        self._icon_label.setVisible(False)
         top_layout.addWidget(self._icon_label)
 
-        self._status_label = QLabel("拾言", self._content_row)
+        self._brand_label = QLabel("拾言", container)
+        self._brand_label.setObjectName("hudBrand")
+        brand_font = QFont()
+        brand_font.setFamilies(
+            ["Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "SimSun", "serif"]
+        )
+        brand_font.setPointSize(14)
+        brand_font.setBold(True)
+        brand_font.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 114)
+        self._brand_label.setFont(brand_font)
+        # QLabel's sizeHint may not include letter spacing; prevent CJK clipping.
+        self._brand_label.setMinimumWidth(
+            self._brand_label.fontMetrics().horizontalAdvance("拾言") + 8
+        )
+        top_layout.addWidget(self._brand_label)
+
+        self._divider = QFrame(container)
+        self._divider.setObjectName("hudDivider")
+        self._divider.setFixedSize(1, 14)
+        self._divider.setVisible(False)
+        top_layout.addWidget(self._divider)
+
+        self._waveform = WaveformWidget(container)
+        self._waveform.setVisible(False)
+        top_layout.addWidget(self._waveform)
+
+        self._status_label = QLabel("", container)
         self._status_label.setObjectName("hudStatus")
+        status_font = QFont()
+        status_font.setPointSize(11)
+        status_font.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 104)
+        self._status_label.setFont(status_font)
         top_layout.addWidget(self._status_label)
 
-        self._hint_label = QLabel("", self._content_row)
+        self._hint_label = QLabel("", container)
         self._hint_label.setObjectName("hudHint")
+        hint_font = QFont()
+        hint_font.setPointSize(11)
+        self._hint_label.setFont(hint_font)
         top_layout.addWidget(self._hint_label, stretch=1)
 
-        self._badge_label = QLabel("", self._content_row)
+        self._badge_label = QLabel("", container)
         self._badge_label.setObjectName("hudBadge")
-        self._badge_label.setFixedSize(32, 32)
+        self._badge_label.setFixedSize(28, 28)
         self._badge_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._badge_label.setVisible(False)
         top_layout.addWidget(self._badge_label)
 
-        self._waveform = WaveformWidget(self._content_row)
-        self._waveform.setVisible(False)
-        self._waveform.setFixedWidth(60)
-        top_layout.addWidget(self._waveform)
-
-        # Hide waveform entirely per user request
-        self._waveform.hide()
-
-        root_layout = QVBoxLayout(container)
-        root_layout.setContentsMargins(0, 0, 0, 0)
-        root_layout.setSpacing(0)
-        root_layout.addWidget(self._content_row)
-
-        outer = QHBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(_SHADOW_MARGIN, _SHADOW_MARGIN, _SHADOW_MARGIN, _SHADOW_MARGIN)
+        outer.setSpacing(0)
         outer.addWidget(container)
-        self.setFixedSize(156, 58)
-        self._content_row.setFixedHeight(58)
-        self.setMouseTracking(True)
 
+        self.setMouseTracking(True)
         self._apply_state_style("idle")
-        self._pulse_timer = QTimer(self)
-        self._pulse_timer.timeout.connect(self._on_pulse)
-        self._pulse_alpha = 0
-        self._pulse_direction = 1
-        self._is_recording = False
+        self._update_presentation()
 
     # ---- Public API ----
 
     def set_status(self, text: str) -> None:
         self._status_label.setText(text)
+        self._status_label.setMinimumWidth(
+            self._status_label.fontMetrics().horizontalAdvance(text) + 6 if text else 0
+        )
+        self._update_presentation()
 
     def set_icon(self, emoji: str) -> None:
-        """Set the leading status icon; use the brand logo for the idle glyph."""
-        self._icon_label.clear()
-        if emoji == "🪶" and not self._logo_pixmap.isNull():
-            self._icon_label.setPixmap(self._logo_pixmap)
-        else:
+        """Show the SVG brand mark for the idle glyph, or a status emoji."""
+        use_logo = emoji == "🪶"
+        self._svg_logo.setVisible(use_logo)
+        self._icon_label.setVisible(not use_logo)
+        if not use_logo:
             self._icon_label.setText(emoji)
+        self._update_presentation()
 
     def set_hint(self, text: str) -> None:
         self._hint_label.setText(text)
@@ -145,16 +200,12 @@ class NonActivatingHud(QWidget):
         self._update_presentation()
 
     def set_waveform(self, data: list[float]) -> None:
-        # Waveform is disabled; presentation is controlled by state and hover.
+        # Listening animation is state-driven; no external PCM data is required.
         return
 
     def set_recording(self, active: bool) -> None:
-        self._is_recording = active
-        if active:
-            self._pulse_timer.start(80)
-        else:
-            self._pulse_timer.stop()
-            self._status_label.setStyleSheet("")
+        self._waveform.set_active(active)
+        self._update_presentation()
 
     def show_without_activating(self, screen: QScreen | None = None) -> None:
         self._apply_windows_no_activate()
@@ -163,33 +214,48 @@ class NonActivatingHud(QWidget):
         self.raise_()
         self._apply_windows_no_activate()
 
-    def _on_pulse(self) -> None:
-        if not self._is_recording:
-            return
-        self._pulse_alpha += self._pulse_direction * 12
-        if self._pulse_alpha >= 48:
-            self._pulse_alpha = 48
-            self._pulse_direction = -1
-        elif self._pulse_alpha <= 0:
-            self._pulse_alpha = 0
-            self._pulse_direction = 1
+    # ---- Presentation ----
 
     def _update_presentation(self) -> None:
-        """Collapse Idle/Recording unless hovered; keep alerts fully visible."""
+        recording = self._state_name == "recording"
         compact = self._state_name in {"idle", "recording"} and not self._hovered
         self._hint_label.setVisible(bool(self._hint_label.text()) and not compact)
         self._badge_label.setVisible(bool(self._badge_label.text()) and not compact)
+        self._divider.setVisible(recording)
+        self._waveform.setVisible(recording)
+        self._status_label.setVisible(bool(self._status_label.text()))
 
-        width = 156 if compact else 420
-        if width != self.width():
-            # Keep the left edge stable and expand to the right only.
-            new_x = self.x()
-            screen = self.screen()
-            if screen is not None:
-                bounds = screen.availableGeometry()
-                new_x = max(bounds.left(), min(new_x, bounds.right() - width + 1))
-            self.setFixedSize(width, 58)
-            self.move(new_x, self.y())
+        width = self._natural_width()
+        if width == self._content_width:
+            return
+        self._content_width = width
+        self.setFixedSize(width + 2 * _SHADOW_MARGIN, _CAPSULE_HEIGHT + 2 * _SHADOW_MARGIN)
+
+        # Keep the left edge stable and expand to the right only.
+        new_x = self.x()
+        screen = self.screen()
+        if screen is not None:
+            bounds = screen.availableGeometry()
+            new_x = max(bounds.left(), min(new_x, bounds.right() - self.width() + 1))
+        self.move(new_x, self.y())
+
+    def _natural_width(self) -> int:
+        widgets = (
+            self._svg_logo,
+            self._icon_label,
+            self._brand_label,
+            self._divider,
+            self._waveform,
+            self._status_label,
+            self._hint_label,
+            self._badge_label,
+        )
+        visible = [widget for widget in widgets if not widget.isHidden()]
+        margins = self._top_layout.contentsMargins()
+        width = margins.left() + margins.right()
+        width += sum(max(0, widget.sizeHint().width(), widget.minimumWidth()) for widget in visible)
+        width += self._top_layout.spacing() * max(0, len(visible) - 1)
+        return max(88, width)
 
     def _set_hovered(self, hovered: bool) -> None:
         if self._hovered == hovered:
@@ -206,15 +272,57 @@ class NonActivatingHud(QWidget):
         super().leaveEvent(event)
 
     def _apply_state_style(self, state: str) -> None:
-        style = _STATE_STYLES.get(state, _STATE_STYLES["idle"])
+        background, border, status_color, hint_color = _STATE_STYLES.get(
+            state, _STATE_STYLES["idle"]
+        )
         self._container.setStyleSheet(f"""
-            #hudContainer {{ {style} border: 1px solid rgba(255,255,255,18); border-radius: 18px; }}
+            #hudContainer {{
+                background: {background};
+                border: 1px solid {border};
+                border-radius: 22px;
+            }}
             #hudContainer QLabel {{ background: transparent; }}
-            #hudContainer QLabel#hudIcon {{ color: #ffffff; font-size: 18px; padding: 0; }}
-            #hudContainer QLabel#hudStatus {{ color: #ffffff; font-size: 17px; font-weight: 650; padding: 0; }}
-            #hudContainer QLabel#hudHint {{ color: rgba(255,255,255,190); font-size: 13px; padding: 0; }}
-            #hudContainer QLabel#hudBadge {{ color: #ffffff; font-size: 11px; padding: 3px 9px; background: rgba(255,255,255,35); border-radius: 10px; }}
+            #hudContainer QLabel#hudIcon {{
+                color: #292522; font-size: 18px; padding: 0;
+            }}
+            #hudContainer QLabel#hudBrand {{
+                color: #292522; padding: 0;
+            }}
+            #hudContainer QLabel#hudStatus {{
+                color: {status_color}; padding: 0;
+            }}
+            #hudContainer QLabel#hudHint {{
+                color: {hint_color}; padding: 0;
+            }}
+            #hudContainer QLabel#hudBadge {{
+                color: #292522; font-size: 11px; padding: 0;
+                background: rgba(242, 236, 224, 220);
+                border: 1px solid rgba(138, 101, 75, 50);
+                border-radius: 14px;
+            }}
+            #hudContainer QFrame#hudDivider {{
+                background: rgba(110, 79, 58, 56); border: 0;
+            }}
         """)
+
+    def paintEvent(self, event: Any) -> None:
+        """Paint a bounded shadow without QGraphicsEffect layered-window issues."""
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        capsule = self._container.geometry()
+        # Concentric translucent capsules approximate a soft shadow. All pixels
+        # stay inside the outer widget, so Windows never receives a negative
+        # dirty rectangle while updating the layered window.
+        for step in range(10, 0, -1):
+            expansion = (11 - step) * 0.65
+            shadow_rect = capsule.adjusted(-expansion, -expansion + 4, expansion, expansion + 4)
+            painter.setBrush(QColor(41, 37, 34, 2 + step))
+            painter.drawRoundedRect(shadow_rect, 22 + expansion, 22 + expansion)
+        painter.end()
+        super().paintEvent(event)
+
+    # ---- Geometry and native Windows behavior ----
 
     def _move_to_screen(self, screen: QScreen | None) -> None:
         if screen is None:
@@ -273,5 +381,6 @@ class NonActivatingHud(QWidget):
         super().mouseReleaseEvent(event)
 
     def closeEvent(self, event: Any) -> None:
+        self._waveform.set_active(False)
         self.hide()
         event.accept()

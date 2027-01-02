@@ -4,7 +4,9 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtWidgets import QWidget
 
 
 def branding_dir() -> Path:
@@ -40,3 +42,25 @@ def logo_pixmap(size: int = 32) -> QPixmap:
         Qt.AspectRatioMode.KeepAspectRatio,
         Qt.TransformationMode.SmoothTransformation,
     )
+
+
+class SvgLogoWidget(QWidget):
+    """Render the small brand mark directly from SVG at any DPI."""
+
+    def __init__(self, size: int = 24, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._renderer = QSvgRenderer(str(branding_dir() / "shiyan-logo-small.svg"))
+        self.setFixedSize(size, size)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+
+    def isValid(self) -> bool:
+        return self._renderer.isValid()
+
+    def paintEvent(self, event: object) -> None:
+        if not self._renderer.isValid():
+            return
+        painter = QPainter(self)
+        try:
+            self._renderer.render(painter, self.rect())
+        finally:
+            painter.end()

@@ -223,16 +223,15 @@ class HUDController(QObject):
             self._hud.set_icon("🪶")
             self._hud.set_waveform([])
             self._hud.set_badge("")
-            self._hud.set_status("拾言")
+            self._hud.set_status("")
             self._hud.set_hint(f"按住或双击{vm.shortcut_hint}开始说话")
         elif vm.state == HUDState.RECORDING:
             self._hud.set_state_style("recording")
             self._hud.set_recording(True)
-            self._hud.set_icon("🎙️")
-            # Waveform disabled per user request
+            self._hud.set_icon("🪶")
             self._hud.set_waveform([])
             mode_text = "点击" if vm.recording_mode == "toggle" else "松开"
-            self._hud.set_status("正在录音")
+            self._hud.set_status("聆听中")
             self._hud.set_hint(f"{mode_text}{vm.shortcut_hint}结束 · Esc 取消")
             # Duration takes priority over queue count in badge
             if vm.recording_duration_ms is not None:

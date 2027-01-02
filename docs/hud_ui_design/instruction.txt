@@ -1,0 +1,16 @@
+PySide6 完全可以实现方案 A 的全部效果，而且比内嵌 WebView 更轻量、启动更快。
+
+在 PySide6 中的对应实现方式
+无边框透明胶囊窗口
+
+窗口开启 Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool，并设置 setAttribute(Qt.WA_TranslucentBackground)。
+用 QPainter（开启 QPainter.Antialiasing）绘制高度 44px、圆角 22px 的胶囊底板：填充宣纸半透明色 QColor(250, 246, 238, 235)，外描边 1px QColor(138, 101, 75, 66)，再配合 QGraphicsDropShadowEffect（模糊半径 24，偏移 (0, 6)，颜色 QColor(41, 37, 34, 48)）做出悬浮立体感。
+若还希望叠加 Win11 原生磨砂模糊，可通过 ctypes 调用 dwmapi.DwmSetWindowAttribute 开启 Acrylic；不过 92% 不透明宣纸底在各类壁纸上本身就足够通透清晰。
+高 DPI 矢量毛笔图标与衬线文字
+
+图标用 QSvgRenderer 加载 shiyan-logo-small.svg 直接绘制到 24 × 24 区域，在 Windows 100%–200% 缩放下都会保持锐利。
+文字「拾言」用 QFontDatabase.addApplicationFont() 加载思源宋体（或 Noto Serif SC），字号 15px、Bold，通过 font.setLetterSpacing(QFont.PercentageSpacing, 114) 拉开字距，颜色 #292522。
+声波律动与状态切换
+
+右侧 4 根 2.5px 圆角竖条用 QPainter.drawRoundedRect 绘制（赭石 #B88D48 与朱砂 #B83B2A 交替），监听状态时用 QTimer 驱动高度变化，也可以直接绑定麦克风实时音量（RMS）。
+待命态与聆听态切换时，调用 adjustSize() 即可让胶囊宽度自然收缩或展开。

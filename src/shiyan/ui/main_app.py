@@ -420,7 +420,7 @@ class ShiyanApp(QObject):
         self._refresh_tray_menu()
 
     def _on_status(self, message: str) -> None:
-        self.hud.set_status(f"拾言 · {message}")
+        self._hud_controller.on_error(message)
 
     # ---- Lifecycle ----
 

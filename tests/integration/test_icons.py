@@ -35,9 +35,11 @@ def test_hud_uses_brand_logo_for_idle_glyph(app: QApplication) -> None:
     hud = NonActivatingHud()
     try:
         hud.set_icon("🪶")
-        assert not hud._icon_label.pixmap().isNull()
+        assert hud._svg_logo.isValid()
+        assert not hud._svg_logo.isHidden()
         hud.set_icon("🎙️")
         assert hud._icon_label.text() == "🎙️"
+        assert hud._svg_logo.isHidden()
     finally:
         hud.close()
 
